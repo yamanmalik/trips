@@ -301,17 +301,22 @@ h3 {
 .dc-photo-cap strong { font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3vw, 36px); line-height: 1.1; }
 
 .dc-side { display: flex; flex-direction: column; min-width: 0; }
-.dc-track {
-  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
-  padding: 4px 4px 8px; scrollbar-width: none; outline: none; flex: 1;
+.dc-deck {
+  display: grid; flex: 1; padding: 6px 0 10px; outline: none; overflow: hidden;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none;
 }
-.dc-track::-webkit-scrollbar { display: none; }
 .dc-card {
-  flex: 0 0 86%; scroll-snap-align: center; padding: 24px 26px; border-radius: 20px; cursor: pointer;
-  background: var(--card); border: 1px solid var(--line);
-  opacity: 0.45; transform: scale(0.94); transition: opacity 0.5s var(--ease), transform 0.5s var(--ease), border-color 0.5s;
+  grid-area: 1 / 1; justify-self: center; width: 76%; padding: 24px 26px; border-radius: 20px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  transform: translateX(calc(var(--off) * 19%)) scale(calc(1 - var(--abs) * 0.09));
+  filter: brightness(calc(1 - var(--abs) * 0.035));
+  transition: transform 0.6s var(--ease), opacity 0.6s var(--ease), filter 0.6s var(--ease), border-color 0.4s;
 }
-.dc-card.is-active { opacity: 1; transform: none; border-color: var(--accent); cursor: default; }
+.dc-card[data-hidden] { opacity: 0; pointer-events: none; }
+.dc-card > * { transition: opacity 0.5s var(--ease); }
+.dc-card:not(.is-active) > * { opacity: 0.18; }
+.dc-card.is-active { border-color: var(--accent); cursor: default; box-shadow: 0 18px 40px rgba(0,0,0,0.12); }
+.dc-card:not(.is-active):hover { filter: brightness(1); }
 .dc-card-head { display: flex; align-items: baseline; gap: 12px; }
 .dc-card-head .eyebrow { margin: 0; }
 .dc-num { font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--accent); }
@@ -356,7 +361,7 @@ h3 {
 @media (max-width: 760px) {
   .dc { grid-template-columns: 1fr; }
   .dc-photo { min-height: 0; aspect-ratio: 16 / 10; }
-  .dc-card { flex-basis: 88%; padding: 20px; }
+  .dc-card { width: 82%; padding: 20px; transform: translateX(calc(var(--off) * 12%)) scale(calc(1 - var(--abs) * 0.08)); }
 }
 /* Soften the OSM tiles to match the site's calm palette */
 .tmap-map .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.92) brightness(1.04); }

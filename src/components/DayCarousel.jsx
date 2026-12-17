@@ -1,42 +1,37 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { asset } from '../lib.js'
 
-// Photo on the left, swipeable day cards on the right (stacked on phones).
-// Swiping uses native scroll-snap, so touch, trackpad and arrow buttons all work.
+// Photo on the left, a stacked deck of day cards on the right (stacked on phones).
+// The focused card sits in the middle; neighbors peek out on both sides, smaller and faded.
+// Tap a side card to jump to exactly that day; swipe, arrows, dots and arrow keys move too.
 export default function DayCarousel({ days, fallbackImage }) {
-  const track = useRef(null)
   const [active, setActive] = useState(0)
+  const drag = useRef(null)
+  const swallowClick = useRef(false)
+  const last = days.length - 1
+  const go = (i) => setActive(Math.max(0, Math.min(last, i)))
 
-  useEffect(() => {
-    const el = track.current
-    if (!el) return
-    let raf = 0
-    const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        const cards = [...el.children]
-        const mid = el.scrollLeft + el.clientWidth / 2
-        let best = 0
-        let bestDist = Infinity
-        cards.forEach((c, i) => {
-          const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid)
-          if (d < bestDist) {
-            bestDist = d
-            best = i
-          }
-        })
-        setActive(best)
-      })
+  const onPointerDown = (e) => {
+    drag.current = { x: e.clientX, y: e.clientY }
+    swallowClick.current = false
+  }
+  const onPointerUp = (e) => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      go(active + (dx < 0 ? 1 : -1))
+      swallowClick.current = true // a swipe that ends on a card shouldn't also count as a tap
     }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [])
-
-  const go = (i) => {
-    const el = track.current
-    const card = el?.children[Math.max(0, Math.min(days.length - 1, i))]
-    if (!card) return
-    el.scrollTo({ left: card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2, behavior: 'smooth' })
+  }
+  const onCardClick = (i) => {
+    if (swallowClick.current) {
+      swallowClick.current = false
+      return
+    }
+    if (i !== active) go(i)
   }
 
   const onKey = (e) => {
@@ -65,21 +60,40 @@ export default function DayCarousel({ days, fallbackImage }) {
         </div>
 
         <div className="dc-side">
-          <div className="dc-track" ref={track} tabIndex={0} onKeyDown={onKey} aria-label="Days, swipe to see the next day">
-            {days.map((d, i) => (
-              <article key={d.when} className={`dc-card ${i === active ? 'is-active' : ''}`} onClick={() => go(i)}>
-                <div className="dc-card-head">
-                  <span className="dc-num">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="eyebrow">{d.when}</span>
-                </div>
-                <h3 className="dc-title">{d.title}</h3>
-                <ul className="list">
-                  {d.items.map((it) => (
-                    <li key={it}>{it}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
+          <div
+            className="dc-deck"
+            tabIndex={0}
+            onKeyDown={onKey}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => (drag.current = null)}
+            aria-label="Days. Swipe, or use the arrow keys, to change day"
+          >
+            {days.map((d, i) => {
+              const off = i - active
+              const abs = Math.abs(off)
+              return (
+                <article
+                  key={d.when}
+                  className={`dc-card ${off === 0 ? 'is-active' : ''}`}
+                  style={{ '--off': off, '--abs': abs, zIndex: 50 - abs }}
+                  aria-hidden={off !== 0}
+                  data-hidden={abs > 2 || undefined}
+                  onClick={() => onCardClick(i)}
+                >
+                  <div className="dc-card-head">
+                    <span className="dc-num">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="eyebrow">{d.when}</span>
+                  </div>
+                  <h3 className="dc-title">{d.title}</h3>
+                  <ul className="list">
+                    {d.items.map((it) => (
+                      <li key={it}>{it}</li>
+                    ))}
+                  </ul>
+                </article>
+              )
+            })}
           </div>
 
           <div className="dc-nav">
@@ -95,7 +109,7 @@ export default function DayCarousel({ days, fallbackImage }) {
                 />
               ))}
             </div>
-            <button type="button" onClick={() => go(active + 1)} disabled={active === days.length - 1} aria-label="Next day">→</button>
+            <button type="button" onClick={() => go(active + 1)} disabled={active === last} aria-label="Next day">→</button>
           </div>
         </div>
       </div>
