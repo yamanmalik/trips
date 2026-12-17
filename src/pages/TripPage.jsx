@@ -2,6 +2,7 @@ import { asset, money, tripStatus, useReveal } from '../lib.js'
 import MapsButton from '../components/MapsButton.jsx'
 import DayCarousel from '../components/DayCarousel.jsx'
 import TripMap from '../components/TripMap.jsx'
+import Flag from '../components/Flag.jsx'
 
 export default function TripPage({ trip }) {
   const ref = useReveal()
@@ -12,6 +13,21 @@ export default function TripPage({ trip }) {
         <img className="hero-img" src={asset(trip.image)} alt="" />
         <div className="hero-shade" />
         <a className="back" href="#/">← All trips</a>
+        {trip.participants && (
+          <aside className="people">
+            <p className="people-title">Trip Participants</p>
+            <ul>
+              {trip.participants.map((p) => (
+                <li key={p.name}>
+                  <Flag code={p.country} />
+                  <span className="people-name">{p.name}</span>
+                  <span className="people-sep" aria-hidden="true">·</span>
+                  <span className="people-city">{p.city}</span>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
         <div className="hero-body">
           <span className={`pill pill--${status.tone}`}>{status.label}</span>
           <h1>

@@ -7,6 +7,11 @@
 export const trips = [
   {
     id: 'china',
+    participants: [
+      { name: 'Yaman Malik', city: 'New York City', country: 'US' },
+      { name: 'Shehryar Malik', city: 'Ottawa', country: 'CA' },
+      { name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA' },
+    ],
     title: 'China',
     subtitle: 'Beijing · Shanghai · Zhangjiajie · Chongqing · Hong Kong',
     year: '2027',
@@ -167,6 +172,11 @@ export const trips = [
   },
   {
     id: 'nyc',
+    participants: [
+      { name: 'Yaman Malik', city: 'New York City', country: 'US' },
+      { name: 'Fehaan Malik', city: 'Mississauga', country: 'CA' },
+      { name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA' },
+    ],
     title: 'NYC Christmas',
     subtitle: 'New York City',
     year: '2026',
@@ -271,6 +281,12 @@ export const trips = [
   },
   {
     id: 'london-monaco',
+    participants: [
+      { name: 'Yaman Malik', city: 'New York City', country: 'US' },
+      { name: 'Abdullah Al-Rubaye', city: 'Mississauga', country: 'CA' },
+      { name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA' },
+      { name: 'Mohib Mahmood', city: 'London', country: 'GB' },
+    ],
     title: 'London & Monaco',
     subtitle: 'Nice · Monaco · London',
     year: '2027',
