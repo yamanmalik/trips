@@ -1,5 +1,7 @@
 import { asset, money, tripStatus, useReveal } from '../lib.js'
 import MapsButton from '../components/MapsButton.jsx'
+import DayCarousel from '../components/DayCarousel.jsx'
+import TripMap from '../components/TripMap.jsx'
 
 export default function TripPage({ trip }) {
   const ref = useReveal()
@@ -26,7 +28,7 @@ export default function TripPage({ trip }) {
         </section>
 
         {trip.stops && trip.stops.length > 2 && <RouteStrip stops={trip.stops} />}
-        {trip.days && <Days days={trip.days} />}
+        {trip.days && <DayCarousel days={trip.days} fallbackImage={trip.image} />}
         {trip.dining && <Dining dining={trip.dining} />}
         {trip.costs && <Costs trip={trip} />}
         {trip.flights && <Flights flights={trip.flights} />}
@@ -34,6 +36,16 @@ export default function TripPage({ trip }) {
         {trip.tips && <Tips tips={trip.tips} />}
         {trip.photos && <Photos photos={trip.photos} />}
         {trip.ideas && <Ideas ideas={trip.ideas} />}
+        {trip.maps && (
+          <section className="block">
+            <h2 className="block-title reveal">{trip.maps.length > 1 ? 'Maps' : 'Map'}</h2>
+            <div className="tmaps">
+              {trip.maps.map((m) => (
+                <TripMap key={m.title} map={m} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   )
