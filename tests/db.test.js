@@ -1,0 +1,98 @@
+// Runs the real migrations in an in-memory Postgres (PGlite) with Supabase-style
+// roles, then checks the row level security rules from each kind of user.
+import { test, before } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
+
+const dir = new URL('../supabase/migrations/', import.meta.url)
+const db = new PGlite({ extensions: { pgcrypto } })
+const U = {
+  yaman: { id: '11111111-1111-1111-1111-111111111111', email: 'owner@example.com', name: 'Yaman Malik' },
+  abeer: { id: '22222222-2222-2222-2222-222222222222', email: 'abeer@example.com', name: 'abeer  LIAQAT' },
+  mohib: { id: '33333333-3333-3333-3333-333333333333', email: 'mohib@example.com', name: 'Mohib Mahmood' },
+  fake: { id: '44444444-4444-4444-4444-444444444444', email: 'fake@example.com', name: 'Abeer Liaqat' },
+}
+
+async function as(who, q, params = []) {
+  await db.exec('reset role')
+  const u = U[who]
+  const claims = u ? JSON.stringify({ sub: u.id, email: u.email, app_metadata: { provider: 'google' }, user_metadata: { email_verified: true, full_name: u.name } }) : ''
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [claims])
+  await db.exec(`set role ${u ? 'authenticated' : 'anon'}`)
+  try {
+    return (await db.query(q, params)).rows
+  } finally {
+    await db.exec('reset role')
+  }
+}
+const denied = (p) => assert.rejects(p, /permission denied|not valid|Only the trip owner|not in this trip/)
+const M = (ids) => JSON.stringify(ids.map(([id, name]) => ({ id, name, initials: 'XX' })))
+
+before(async () => {
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin;
+    create schema extensions; create schema auth;
+    grant usage on schema auth, extensions, public to anon, authenticated;
+    create table auth.users(id uuid primary key);
+    create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true),'')::jsonb $$;
+    create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
+    grant execute on all functions in schema auth to anon, authenticated;
+    -- Supabase's defaults hand everything to anon/authenticated; the migrations must revoke it.
+    alter default privileges in schema public grant all on tables to anon, authenticated;
+    alter default privileges in schema public grant all on functions to anon, authenticated;
+  `)
+  for (const f of fs.readdirSync(dir).sort()) await db.exec(fs.readFileSync(new URL(f, dir), 'utf8'))
+  for (const u of Object.values(U)) await db.query('insert into auth.users values ($1)', [u.id])
+  await db.exec(`insert into split_admins values ('owner@example.com')`)
+})
+
+test('owner creates groups; nobody else can', async () => {
+  await denied(as('fake', `select split_ensure_group('london','London',$1,'yaman')`, [M([['yaman', 'Yaman Malik']])]))
+  const L = M([['yaman', 'Yaman Malik'], ['abeer', 'Abeer Liaqat'], ['mohib', 'Mohib Mahmood']])
+  const C = M([['yaman', 'Yaman Malik'], ['abeer', 'Abeer Liaqat'], ['shehryar', 'Shehryar Malik']])
+  await as('yaman', `select split_ensure_group('london','London',$1,'yaman')`, [L])
+  await as('yaman', `select split_ensure_group('china','China',$1,'yaman')`, [C])
+  assert.equal((await as('yaman', 'select * from split_my_trips()')).length, 2)
+})
+
+test('anon sees nothing and can only ping', async () => {
+  for (const t of ['split_groups', 'split_members', 'split_expenses', 'split_shares', 'split_people', 'split_invites', 'split_admins'])
+    await denied(as(null, `select * from ${t}`))
+  await denied(as(null, 'select split_link_me()'))
+  assert.equal((await as(null, 'select split_keepalive() is not null as ok'))[0].ok, true)
+})
+
+test('Google name links to matching trips, first come first served', async () => {
+  assert.deepEqual((await as('abeer', 'select * from split_link_me() order by 1')).map((r) => r.split_link_me), ['china', 'london'])
+  assert.deepEqual((await as('mohib', 'select * from split_link_me()')).map((r) => r.split_link_me), ['london'])
+  assert.deepEqual(await as('mohib', 'select trip_id from split_groups'), [{ trip_id: 'london' }])
+  // Someone else with the same Google name gets nothing once the slot is taken.
+  assert.deepEqual(await as('fake', 'select * from split_link_me()'), [])
+  assert.deepEqual(await as('fake', 'select trip_id from split_groups'), [])
+})
+
+test('members cannot write membership or read private columns', async () => {
+  await denied(as('fake', `update split_members set user_id = auth.uid()`))
+  await denied(as('fake', `insert into split_members(trip_id,member_id,name,initials,user_id) values ('london','x','x','x',auth.uid())`))
+  await denied(as('abeer', 'select email from split_members'))
+  await denied(as('abeer', 'select * from split_people'))
+  assert.deepEqual(await as('fake', `select split_invite_code('london') c`), [{ c: null }])
+  await denied(as('fake', `select split_claim('london','mohib','wrong')`))
+  await denied(as('fake', `select split_admin_link('london','mohib',$1)`, [U.fake.id]))
+})
+
+test('expenses: members only, shares must add up', async () => {
+  const exp = (o = {}) => JSON.stringify({ trip_id: 'london', description: 'Dinner', currency: 'GBP', amount_minor: 3000, fx_rate: 1.27, paid_by: 'yaman', shares: [{ member_id: 'yaman', amount_minor: 1000 }, { member_id: 'abeer', amount_minor: 1000 }, { member_id: 'mohib', amount_minor: 1000 }], ...o })
+  await denied(as('fake', 'select split_save_expense($1)', [exp()]))
+  await assert.rejects(as('abeer', 'select split_save_expense($1)', [exp({ amount_minor: 3001 })]), /add up/)
+  await assert.rejects(as('abeer', 'select split_save_expense($1)', [exp({ shares: [{ member_id: 'shehryar', amount_minor: 3000 }] })]), /foreign key/)
+  const [{ id }] = await as('abeer', 'select split_save_expense($1) id', [exp()])
+  assert.equal((await as('mohib', 'select * from split_shares')).length, 3)
+  assert.deepEqual(await as('fake', 'select * from split_expenses'), [])
+  assert.deepEqual(await as('fake', 'delete from split_expenses returning id'), [])
+  // Mohib isn't on the China trip, so he can't move an expense there or see it.
+  await assert.rejects(as('mohib', 'select split_save_expense($1)', [exp({ id, trip_id: 'china' })]))
+  assert.equal((await as('mohib', 'delete from split_expenses returning id')).length, 1)
+})

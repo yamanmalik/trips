@@ -4,6 +4,8 @@ import { asset, isPast, tripStatus } from '../lib.js'
 import { AvatarStack } from '../components/Avatar.jsx'
 import Ticket from '../components/Ticket.jsx'
 import { Chevron, Globe } from '../components/Icons.jsx'
+import { useAuth } from '../auth.jsx'
+import { AccountButton, SignInCard } from '../components/SignIn.jsx'
 
 export default function Home() {
   const [tab, setTab] = useState('upcoming')
@@ -11,11 +13,17 @@ export default function Home() {
   const upcoming = sorted.filter((t) => !isPast(t))
   const past = sorted.filter((t) => isPast(t)).reverse()
   const list = tab === 'upcoming' ? upcoming : past
+  const auth = useAuth()
+  const name = auth.user?.user_metadata?.full_name || auth.user?.user_metadata?.name
+  const noneMatched = auth.status === 'ready' && !trips.some((t) => auth.canSee(t.id))
 
   return (
     <main className="home">
       <header className="home-head">
-        <p className="mono-label">Departures</p>
+        <div className="home-top">
+          <p className="mono-label">Departures</p>
+          <AccountButton />
+        </div>
         <h1>{tab === 'upcoming' ? 'Upcoming trips' : 'Past trips'}</h1>
         <div className="seg" role="tablist" aria-label="Show trips">
           <button type="button" role="tab" aria-selected={tab === 'upcoming'} onClick={() => setTab('upcoming')}>
@@ -27,10 +35,19 @@ export default function Home() {
         </div>
       </header>
 
+      {auth.status === 'signedOut' && <SignInCard />}
+      {noneMatched && (
+        <p className="notice">
+          {name ? `We couldn’t find ${name} on any trip yet.` : 'We couldn’t match you to a trip yet.'} If you’re going on
+          one, ask Yaman to add you.
+        </p>
+      )}
+      {auth.status === 'error' && <p className="notice">Couldn’t load your trips: {auth.error}</p>}
+
       {list.length ? (
         <section className="cards">
           {list.map((t, i) => (
-            <TripCard key={t.id} trip={t} index={i} />
+            <TripCard key={t.id} trip={t} index={i} access={auth.status === 'loading' ? 'loading' : auth.canSee(t.id) ? 'open' : auth.status === 'signedOut' ? 'signin' : 'denied'} />
           ))}
         </section>
       ) : (
@@ -51,18 +68,35 @@ export default function Home() {
   )
 }
 
-function TripCard({ trip, index }) {
+function TripCard({ trip, index, access }) {
   const status = tripStatus(trip)
-  return (
-    <a href={`#/${trip.id}`} className="card" style={{ '--i': index }}>
+  const locked = access === 'signin' || access === 'denied'
+  const inner = (
+    <>
       <div className="card-photo">
         <img src={asset(trip.image)} alt="" loading={index === 0 ? 'eager' : 'lazy'} />
-        <span className="glass-pill">{status.label}</span>
+        {!locked && <span className="glass-pill">{status.label}</span>}
         <span className="card-people">
           <AvatarStack people={trip.participants} glass />
         </span>
+        {locked && (
+          <span className="card-lock">
+            <span aria-hidden="true">🔒</span> {access === 'signin' ? 'Sign in to open' : 'You’re not part of this trip'}
+          </span>
+        )}
       </div>
       <Ticket trip={trip} title={trip.title} stat={trip.cardStat} />
+    </>
+  )
+  if (locked)
+    return (
+      <div className="card card--locked" style={{ '--i': index }} aria-disabled="true">
+        {inner}
+      </div>
+    )
+  return (
+    <a href={`#/${trip.id}`} className="card" style={{ '--i': index }}>
+      {inner}
     </a>
   )
 }

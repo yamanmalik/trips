@@ -6,6 +6,7 @@ import MapsButton from '../components/MapsButton.jsx'
 import TripMap from '../components/TripMap.jsx'
 import Flag from '../components/Flag.jsx'
 import { Chevron } from '../components/Icons.jsx'
+import CostProjection from '../components/CostProjection.jsx'
 
 export default function TripPage({ trip }) {
   const status = tripStatus(trip)
@@ -49,7 +50,24 @@ export default function TripPage({ trip }) {
               </Group>
             )}
 
-            {trip.costs && <Costs trip={trip} />}
+            {trip.participants && (
+              <section className="group-wrap">
+                <h2 className="group-label">Shared costs</h2>
+                <div className="group xp-entry">
+                  <a className="row" href={`#/${trip.id}/expenses`}>
+                    <span className="row-icon" style={{ background: '#1d8a4a' }} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                      </svg>
+                    </span>
+                    <span className="row-main">Trip expenses</span>
+                    <span className="row-value">Split costs</span>
+                    <Chevron />
+                  </a>
+                </div>
+              </section>
+            )}
+
           </aside>
 
           <div className="trip-main">
@@ -96,6 +114,8 @@ export default function TripPage({ trip }) {
                 </div>
               </section>
             )}
+
+            <CostProjection trip={trip} />
           </div>
         </div>
       </div>
@@ -138,24 +158,6 @@ function Group({ label, note, children }) {
       <div className="group">{children}</div>
       {note && <p className="group-note">{note}</p>}
     </section>
-  )
-}
-
-function Costs({ trip }) {
-  const c = trip.costs
-  return (
-    <Group label="Expected cost per person" note={c.note}>
-      {c.perPerson.map((l) => (
-        <div className="row" key={l.label}>
-          <span className="row-main">{l.label}</span>
-          <span className="row-value">~{money(l.amount)}</span>
-        </div>
-      ))}
-      <div className="row row--total">
-        <span className="row-main">Total</span>
-        <span className="row-value">~{money(c.totalPerPerson)}</span>
-      </div>
-    </Group>
   )
 }
 

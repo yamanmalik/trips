@@ -5,12 +5,15 @@
 // Leave it as '' and the button stays hidden.
 //
 // participants: id + initials draw the round avatars; `from` is the airport shown in "Who's going".
+// currencies: shown first when adding an expense (first one is the default). Any other
+// currency can still be picked. Balances are kept in US dollars.
 // arrivals: one leg per destination airport. Each leg lists the airports people fly in from
 // (`from`, by participant id) and who is already there (`here`). Legs draw the merged route ticket.
 
 export const trips = [
   {
     id: 'china',
+    currencies: ['CNY', 'HKD', 'USD', 'CAD'],
     participants: [
       { id: 'yaman', initials: 'YM', name: 'Yaman Malik', city: 'New York City', country: 'US', from: 'JFK' },
       { id: 'shehryar', initials: 'SM', name: 'Shehryar Malik', city: 'Ottawa', country: 'CA', from: 'YUL' },
@@ -37,20 +40,22 @@ export const trips = [
     dateLabel: 'May 13 – 31, 2027',
     shortDates: 'May 13–31',
     length: '18 days',
-    stat: { label: 'Per person', value: '~$1,100' },
+    stat: { label: 'Per person', value: '~$1,900' },
     cardStat: { label: 'Cities', value: '5' },
     image: 'img/china.jpg',
     accent: '#e8563f',
     mapsUrl: '',
     summary:
       'Eighteen days across five cities: the Great Wall and the Forbidden City, the Shanghai skyline, the sandstone pillars of Zhangjiajie, Chongqing by night with a panda day trip, and a Hong Kong finish.',
-    costs: {
-      note: 'Estimates for 3 travelers, excluding international flights. Hotels not booked yet (prices from Trip.com).',
-      perPerson: [
-        { label: 'Hotels (share of $1,941)', amount: 647 },
-        { label: 'Trains, domestic flights, local transport', amount: 450 },
+    projection: {
+      note: 'Estimates for 3 travelers, excluding flights to and from home. Hotels not booked yet (prices from Trip.com).',
+      items: [
+        { key: 'hotels', label: 'Hotels', amount: 647, note: 'Share of $1,941 for 17 nights' },
+        { key: 'transport', label: 'Trains, flights, local transport', amount: 450, note: 'High-speed trains, two domestic flights, metro' },
+        { key: 'food', label: 'Food', amount: 540, note: 'About $30 a day, halal spots and street food' },
+        { key: 'activities', label: 'Activities', amount: 280, note: 'Great Wall cable car, Forbidden City, Shanghai Tower, Zhangjiajie, pandas, kung fu' },
       ],
-      totalPerPerson: 1100,
+      curve: [0.3, 1.2, 1.5, 1, 1.3, 1, 1, 1, 1.4, 1.6, 1.4, 1, 1.3, 1, 1, 1.2, 1, 0.4],
     },
     flights: [
       {
@@ -198,6 +203,7 @@ export const trips = [
   },
   {
     id: 'nyc',
+    currencies: ['USD', 'CAD'],
     participants: [
       { id: 'yaman', initials: 'YM', name: 'Yaman Malik', city: 'New York City', country: 'US', from: 'Home base' },
       { id: 'fehaan', initials: 'FM', name: 'Fehaan Malik', city: 'Mississauga', country: 'CA', from: 'YYZ' },
@@ -280,6 +286,16 @@ export const trips = [
         ],
       },
     ],
+    projection: {
+      note: 'Estimates per guest, excluding flights from Toronto. Staying at Yaman\'s, so no hotel.',
+      items: [
+        { key: 'hotels', label: 'Hotels', amount: 0, note: 'Staying at Yaman\'s place' },
+        { key: 'transport', label: 'Transport', amount: 120, note: 'Subway, LIRR to Bethpage, ride to Mountain Creek' },
+        { key: 'food', label: 'Food', amount: 420, note: 'About $70 a day, with Boucherie, Gosht and Korean BBQ' },
+        { key: 'activities', label: 'Activities', amount: 320, note: 'Statue of Liberty ferry, One World Observatory, lift ticket and rental, shisha' },
+      ],
+      curve: [0.6, 1.4, 1.8, 0.8, 1.2, 1],
+    },
     dining: {
       title: 'Halal fine dining',
       note: 'Halal status can change. Confirm when booking.',
@@ -315,6 +331,7 @@ export const trips = [
   },
   {
     id: 'london-monaco',
+    currencies: ['GBP', 'EUR', 'USD', 'CAD'],
     participants: [
       { id: 'yaman', initials: 'YM', name: 'Yaman Malik', city: 'New York City', country: 'US', from: 'JFK' },
       { id: 'abeer', initials: 'AL', name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA', from: 'YYZ → LGW' },
@@ -440,6 +457,16 @@ export const trips = [
         items: ['Last morning in London, then the flight home from Heathrow.'],
       },
     ],
+    projection: {
+      note: 'Estimates per traveler, excluding flights to and from home. Hotels shared two to a room; London nights assume a mid-range hotel.',
+      items: [
+        { key: 'hotels', label: 'Hotels', amount: 560, note: 'Radisson Blu Nice (2 nights) and London (4 nights), shared' },
+        { key: 'transport', label: 'Flights and transport', amount: 350, note: 'BA to Nice and back, train to Monaco, Tube' },
+        { key: 'food', label: 'Food', amount: 700, note: 'About $80 a day, with CUT and Bacchanalia' },
+        { key: 'activities', label: 'Activities', amount: 430, note: 'Blade helicopter, the Shard, Spurs vs Leeds, VR, cable car' },
+      ],
+      curve: [0.8, 1.6, 2, 1.2, 1.3, 1.3, 1.6, 0.4],
+    },
     food: {
       title: 'Food spots',
       note: 'London spots for this trip. Halal status can change, so confirm when you book or order.',

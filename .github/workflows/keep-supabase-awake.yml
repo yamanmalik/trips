@@ -1,0 +1,38 @@
+name: Keep Supabase awake
+
+# Supabase pauses free projects after about a week with no activity.
+# This runs a tiny read-only query every 3 days so the trip expenses database stays on.
+# It uses the public URL and publishable key from src/expenses/config.json (no secrets).
+# GitHub turns scheduled workflows off after 60 days without commits; it emails first,
+# and one click under Actions turns it back on.
+
+on:
+  schedule:
+    - cron: '17 9 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: src/expenses/config.json
+          sparse-checkout-cone-mode: false
+      - name: Ping the database
+        run: |
+          URL=$(jq -r .supabaseUrl src/expenses/config.json)
+          KEY=$(jq -r .supabaseKey src/expenses/config.json)
+          for i in 1 2 3; do
+            if curl -fsS -X POST "$URL/rest/v1/rpc/split_keepalive" \
+                 -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'; then
+              echo; echo "Supabase is awake"; exit 0
+            fi
+            sleep 20
+          done
+          echo "Ping failed. If the project is paused, restore it in the Supabase dashboard."
+          exit 1

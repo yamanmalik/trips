@@ -1,0 +1,5 @@
+{
+  "_note": "Public by design: the URL and publishable key ship in every browser bundle. Access is controlled by row level security in supabase/migrations. Never put a service_role or secret key here.",
+  "supabaseUrl": "https://priowpwhvnvmageouhrp.supabase.co",
+  "supabaseKey": "sb_publishable_G4dmE-RYcSXNL5ZaCXh7AQ_lR8oT-Nv"
+}

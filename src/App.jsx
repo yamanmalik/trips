@@ -1,15 +1,27 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { trips } from './data/trips.js'
 import Home from './pages/Home.jsx'
 import TripPage from './pages/TripPage.jsx'
+import Privacy from './pages/Privacy.jsx'
+import Locked from './pages/Locked.jsx'
+import { AuthProvider, useAuth } from './auth.jsx'
+import { finishSignIn } from './expenses/api.js'
 
-// Hash routing (#/china) works on any static host with no server config.
+const ExpensesPage = lazy(() => import('./expenses/ExpensesPage.jsx'))
+
+// Hash routing (#/china, #/china/expenses?invite=...) works on any static host.
+function parse() {
+  const raw = window.location.hash.replace(/^#\/?/, '')
+  const [path, query = ''] = raw.split('?')
+  const [id = '', view = ''] = path.split('/')
+  return { id, view, params: new URLSearchParams(query), key: path }
+}
+
 function useRoute() {
-  const read = () => window.location.hash.replace(/^#\/?/, '')
-  const [route, setRoute] = useState(read)
+  const [route, setRoute] = useState(parse)
   useEffect(() => {
     const onChange = () => {
-      setRoute(read())
+      setRoute(parse())
       window.scrollTo({ top: 0 })
     }
     window.addEventListener('hashchange', onChange)
@@ -18,12 +30,50 @@ function useRoute() {
   return route
 }
 
-export default function App() {
-  const route = useRoute()
-  const trip = trips.find((t) => t.id === route)
+function Spinner() {
   return (
-    <div className="page-fade" key={route || 'home'}>
-      {trip ? <TripPage trip={trip} /> : <Home />}
+    <div className="boot" role="status">
+      <span className="boot-dot" />
+      <span className="sr-only">Loading</span>
     </div>
+  )
+}
+
+function Routes() {
+  const route = useRoute()
+  const auth = useAuth()
+  const trip = trips.find((t) => t.id === route.id)
+
+  let page
+  if (route.id === 'privacy') page = <Privacy />
+  else if (!trip) page = <Home />
+  else if (auth.status === 'loading') page = <Spinner />
+  else if (!auth.canSee(trip.id) && !(route.view === 'expenses' && route.params.get('invite')))
+    page = <Locked trip={trip} />
+  else if (route.view === 'expenses')
+    page = (
+      <Suspense fallback={<Spinner />}>
+        <ExpensesPage trip={trip} invite={route.params.get('invite')} />
+      </Suspense>
+    )
+  else page = <TripPage trip={trip} />
+
+  return (
+    <div className="page-fade" key={route.key || 'home'}>
+      {page}
+    </div>
+  )
+}
+
+export default function App() {
+  useEffect(() => {
+    // Back from Google sign-in: /trips/?code=...
+    const q = new URLSearchParams(window.location.search)
+    if (q.has('code') || q.has('error')) finishSignIn()
+  }, [])
+  return (
+    <AuthProvider>
+      <Routes />
+    </AuthProvider>
   )
 }
