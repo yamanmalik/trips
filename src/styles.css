@@ -492,3 +492,98 @@ h1, .section-title, .tl-text strong, .signin h2, .ticket-title { font-family: va
   font: 700 18px/1 var(--display); color: var(--accent);
 }
 @media (min-width: 900px) { .splash-brand { left: max(64px, calc(50% - 560px)); top: 40px; } }
+
+/* ---------- Day trips: poster tile + slide-in mini itinerary ---------- */
+.tl-trip { flex: 1; min-width: 0; margin-bottom: 12px; }
+.dt-tile {
+  position: relative; display: block; width: 100%; height: 196px; padding: 0; border: 0; border-radius: 20px;
+  overflow: hidden; background: var(--card); text-align: left; cursor: pointer; box-shadow: var(--shadow);
+}
+.dt-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease); }
+.dt-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 12, 17, 0) 30%, rgba(10, 12, 17, 0.88) 100%); }
+.dt-pill {
+  position: absolute; z-index: 1; top: 12px; left: 12px; padding: 5px 10px; border-radius: 999px;
+  background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  font-size: 12px; font-weight: 600; color: var(--accent);
+}
+.dt-tile-text { position: absolute; z-index: 1; left: 14px; right: 60px; bottom: 14px; }
+.dt-tile-text strong { display: block; font: 700 26px/1.05 var(--display); color: #fff; }
+.dt-tile-text span { display: block; margin-top: 5px; font-size: 13px; color: var(--ink-2); }
+.dt-go {
+  position: absolute; z-index: 1; right: 12px; bottom: 14px; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--accent); color: var(--accent-ink);
+}
+.dt-tile:active img { transform: scale(1.03); }
+
+.dt-layer { position: fixed; inset: 0; z-index: 50; pointer-events: none; visibility: hidden; transition: visibility 0s 0.45s; }
+.dt-layer.is-open { pointer-events: auto; visibility: visible; transition: none; }
+.dt-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); opacity: 0; transition: opacity 0.45s var(--ease); }
+.dt-layer.is-open .dt-backdrop { opacity: 1; }
+.dt-sheet {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); box-shadow: -20px 0 50px rgba(0, 0, 0, 0.55); touch-action: pan-y;
+  transform: translateX(105%); transition: transform 0.45s var(--ease);
+}
+.dt-sheet.is-open { transform: none; }
+.dt-sheet:focus { outline: none; }
+.dt-sheet.is-drag { transition: none; }
+.dt-hero { position: relative; height: 300px; }
+.dt-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dt-hero::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(10, 12, 17, 0.35) 0%, rgba(10, 12, 17, 0) 35%, rgba(10, 12, 17, 0.95) 100%);
+}
+.dt-back {
+  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 16px); left: 16px; width: auto; height: 44px;
+  padding: 0 16px 0 14px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.dt-hero-text { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 18px; }
+.dt-hero-text p { font-size: 13px; font-weight: 600; color: var(--accent); }
+.dt-hero-text h2 { margin-top: 4px; font: 700 36px/1.05 var(--display); color: #fff; }
+.dt-body { padding: 4px 16px calc(env(safe-area-inset-bottom) + 32px); }
+.dt-route {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  padding: 14px 18px; border-radius: 20px; background: var(--card);
+}
+.dt-route b { display: block; font: 700 24px/1 var(--display); }
+.dt-route small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.dt-route-to { text-align: right; }
+.dt-route-to b { color: var(--accent); }
+.dt-route-line { position: relative; height: 26px; }
+.dt-route-line::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--dash); }
+.dt-route-line em {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 3px 8px; border-radius: 999px;
+  background: var(--card-2); font-size: 12px; font-style: normal; font-weight: 600; color: var(--accent); white-space: nowrap;
+}
+.dt-h { margin: 24px 4px 12px; font: 600 20px/1.2 var(--display); }
+.dt-stops { list-style: none; margin: 0; padding: 0; }
+.dt-stops li { position: relative; padding: 0 0 18px 32px; }
+.dt-stops li::before {
+  content: ''; position: absolute; left: 4px; top: 5px; width: 12px; height: 12px; box-sizing: border-box;
+  border-radius: 50%; border: 2.5px solid var(--accent);
+}
+.dt-stops li:not(:last-child)::after {
+  content: ''; position: absolute; left: 9.5px; top: 21px; bottom: 0; border-left: 1.5px dashed var(--dash);
+}
+.dt-stops strong { display: block; margin-top: 1px; font-size: 16px; line-height: 21px; }
+.dt-when { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+.dt-note { display: block; margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.dt-foot { margin: 0 4px 8px; font-size: 13px; color: var(--muted); }
+.dt-return {
+  margin-top: 8px; width: 100%; height: 50px; border: var(--line); border-radius: 14px; background: var(--card);
+  display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.dt-hint { margin-top: 12px; text-align: center; font-size: 13px; color: var(--muted); }
+@media (min-width: 700px) {
+  .dt-sheet { width: min(560px, 92vw); border-radius: 24px 0 0 24px; }
+  .dt-hint { display: none; }
+}
+@media (hover: hover) {
+  .dt-tile:hover img { transform: scale(1.04); }
+  .dt-return:hover { background: var(--card-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-sheet, .dt-backdrop, .dt-tile img { transition-duration: 0.01ms; }
+  .dt-layer { transition: none; }
+}

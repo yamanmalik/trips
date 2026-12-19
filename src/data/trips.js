@@ -155,7 +155,6 @@ export const trips = [
         hotel: { name: 'HomePlus Riverview Hotel', price: 249 },
         mapsUrl: '',
         plan: [
-          'Wed May 26: day trip to Chengdu for the Giant Panda Base (go early, pandas are most active in the morning).',
           'Day trip to Dazu Rock Carvings or Wulong Karst (Three Natural Bridges).',
           'Hongyadong and the river at night; Liziba monorail through the building; Jiefangbei.',
         ],
@@ -168,6 +167,23 @@ export const trips = [
             { name: 'Chongqing xiaomian (重庆小面)', note: 'The city\'s spicy breakfast noodles.' },
           ],
         },
+        dayTrips: [
+          {
+            when: 'Wed May 26',
+            title: 'Chengdu Pandas Day Trip',
+            sub: 'From Chongqing · bullet train',
+            image: 'img/chongqing.jpg',
+            from: { code: 'CKG', name: 'Chongqing' },
+            to: { code: 'CTU', name: 'Chengdu' },
+            ride: '1–1.5 h bullet train',
+            stops: [
+              { when: 'Early', title: 'Bullet train to Chengdu', note: 'Chongqing to Chengdu East, about 1 to 1.5 hours. Book on Trip.com.' },
+              { when: 'Morning', title: 'Giant Panda Base', note: 'Go as close to opening (7:30 AM) as you can: pandas are most active in the morning. Allow 3 to 4 hours.' },
+              { when: 'Afternoon', title: 'Wide and Narrow Alleys', note: 'Kuanzhai Xiangzi, the restored Qing-era lanes in the city centre.' },
+              { when: 'Evening', title: 'Train back to Chongqing', note: 'Trains run late; book the return when you book the morning train.' },
+            ],
+          },
+        ],
       },
       {
         city: 'Hong Kong',
@@ -393,13 +409,21 @@ export const trips = [
         when: 'Wed Jan 13',
         title: 'Monaco day',
         image: 'img/monaco.jpg',
-        items: [
-          'Train from Nice to Monaco (about 25 minutes).',
-          'Prince\'s Palace and the old town on the Rock (Changing of the Guard at 11:55).',
-          'The Prince\'s Car Collection at Port Hercule (about 10 AM–6 PM in winter; check before going).',
-          'Monte-Carlo Casino, Casino Square and the Hôtel de Paris.',
-          'Sunset Blade helicopter flight between Monaco and Nice.',
-        ],
+        dayTrip: {
+          title: 'Monaco Day Trip',
+          sub: 'From Nice · 25 min train',
+          image: 'img/monaco.jpg',
+          from: { code: 'NCE', name: 'Nice-Ville' },
+          to: { code: 'MC', name: 'Monaco' },
+          ride: '25 min train',
+          stops: [
+            { when: 'Morning', title: 'Train from Nice to Monaco', note: 'Nice-Ville to Monaco-Monte-Carlo, about 25 minutes along the coast.' },
+            { when: 'Late morning', title: 'Prince\'s Palace and the Rock', note: 'The old town lanes, then the Changing of the Guard at 11:55.' },
+            { when: 'Afternoon', title: 'Prince\'s Car Collection', note: 'At Port Hercule. About 10 AM–6 PM in winter; check before going.' },
+            { when: 'Late afternoon', title: 'Monte-Carlo Casino', note: 'Casino Square and the Hôtel de Paris.' },
+            { when: 'Sunset', title: 'Blade helicopter back to Nice', note: 'A short hop over the coast at sunset.' },
+          ],
+        },
       },
       {
         when: 'Thu Jan 14',

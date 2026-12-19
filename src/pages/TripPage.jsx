@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { asset, money, peopleFor, splitWhen, tripStatus } from '../lib.js'
 import { Avatar, AvatarStack } from '../components/Avatar.jsx'
 import Ticket from '../components/Ticket.jsx'
@@ -7,6 +7,7 @@ import TripMap from '../components/TripMap.jsx'
 import Flag from '../components/Flag.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import CostProjection from '../components/CostProjection.jsx'
+import DayTrip from '../components/DayTrip.jsx'
 
 export default function TripPage({ trip }) {
   const status = tripStatus(trip)
@@ -202,7 +203,8 @@ function StopsTimeline({ trip }) {
     <ol className="tl">
       {trip.departLeg && <Edge item={trip.departLeg} />}
       {trip.stops.map((s, i) => (
-        <li className="tl-item" key={s.city} id={`stop-${i}`}>
+        <Fragment key={s.city}>
+        <li className="tl-item" id={`stop-${i}`}>
           <div className="tl-rail">
             <span className="tl-code">{s.code}</span>
             <span className="tl-line" />
@@ -248,6 +250,24 @@ function StopsTimeline({ trip }) {
             </div>
           </details>
         </li>
+        {(s.dayTrips || []).map((t) => {
+          const w = splitWhen(t.when)
+          return (
+            <li className="tl-item" key={t.title}>
+              <div className="tl-rail">
+                <span className="tl-date">
+                  <span className="tl-dow">{w.dow}</span>
+                  <span className="tl-day">{w.day}</span>
+                </span>
+                <span className="tl-line" />
+              </div>
+              <div className="tl-trip">
+                <DayTrip trip={t} when={t.when} />
+              </div>
+            </li>
+          )
+        })}
+        </Fragment>
       ))}
       {trip.homeLeg && <Edge item={trip.homeLeg} end />}
     </ol>
@@ -273,6 +293,11 @@ function DaysTimeline({ trip }) {
               )}
               {!last && <span className="tl-line" />}
             </div>
+            {d.dayTrip ? (
+              <div className="tl-trip">
+                <DayTrip trip={d.dayTrip} when={d.when} />
+              </div>
+            ) : (
             <article className="tl-card tl-card--day">
               <div className="tl-head">
                 <img src={asset(d.image || trip.image)} alt="" loading="lazy" />
@@ -304,6 +329,7 @@ function DaysTimeline({ trip }) {
                 </ul>
               )}
             </article>
+            )}
           </li>
         )
       })}
