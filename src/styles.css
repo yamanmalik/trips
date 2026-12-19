@@ -472,3 +472,8 @@ h1, .section-title, .tl-text strong, .signin h2, .ticket-title { font-family: va
   .splash-title { font-size: 120px; }
   .splash-lede { font-size: 20px; line-height: 30px; }
 }
+
+/* Google's own sign-in button (Google Identity Services) */
+.gsi-slot { min-height: 44px; display: flex; justify-content: center; opacity: 0; transition: opacity 0.3s; }
+.gsi-slot.is-ready { opacity: 1; }
+.splash .gsi-slot { justify-content: flex-start; }

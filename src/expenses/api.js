@@ -9,6 +9,60 @@ export const supabase = createClient(config.supabaseUrl, config.supabaseKey, {
 
 const RETURN_KEY = 'auth:return'
 
+// Google Identity Services: Google's own button signs the user in on this page and
+// hands back an ID token, which Supabase verifies. Google's popup then names this
+// site instead of the Supabase project address. Free, no redirect.
+export const googleClientId = config.googleClientId || ''
+let gisLoad
+export function loadGoogle() {
+  if (!googleClientId) return Promise.reject(new Error('no client id'))
+  gisLoad ??= new Promise((resolve, reject) => {
+    if (window.google?.accounts?.id) return resolve(window.google)
+    const s = document.createElement('script')
+    s.src = 'https://accounts.google.com/gsi/client'
+    s.async = true
+    s.onload = () => resolve(window.google)
+    s.onerror = () => {
+      gisLoad = null
+      reject(new Error('Google sign-in could not load'))
+    }
+    document.head.appendChild(s)
+  })
+  return gisLoad
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// Draws Google's button into `el`. onError gets a message when the token is refused.
+export async function renderGoogleButton(el, { width, onError }) {
+  const google = await loadGoogle()
+  const raw = crypto.randomUUID() + crypto.randomUUID()
+  const hashed = await sha256Hex(raw)
+  google.accounts.id.initialize({
+    client_id: googleClientId,
+    nonce: hashed,
+    ux_mode: 'popup',
+    use_fedcm_for_button: true,
+    callback: async ({ credential }) => {
+      const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: credential, nonce: raw })
+      if (error) onError?.(error.message)
+    },
+  })
+  el.replaceChildren()
+  google.accounts.id.renderButton(el, {
+    type: 'standard',
+    theme: 'outline',
+    size: 'large',
+    shape: 'pill',
+    text: 'continue_with',
+    logo_alignment: 'center',
+    width: Math.min(400, Math.max(220, Math.round(width))),
+  })
+}
+
 export async function signInWithGoogle() {
   sessionStorage.setItem(RETURN_KEY, window.location.hash || '#/')
   const { error } = await supabase.auth.signInWithOAuth({

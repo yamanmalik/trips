@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { signInWithGoogle, signOut } from '../expenses/api.js'
+import { googleClientId, renderGoogleButton, signInWithGoogle, signOut } from '../expenses/api.js'
 import { GoogleLogo } from '../expenses/ui.jsx'
 import { useAuth } from '../auth.jsx'
 
@@ -19,6 +19,25 @@ export function SignInCard({ title = 'Sign in to open your trips', text }) {
 export function SignInButton() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [gis, setGis] = useState(googleClientId ? 'loading' : 'off')
+  const slot = useRef(null)
+  useEffect(() => {
+    if (!googleClientId || !slot.current) return
+    let live = true
+    renderGoogleButton(slot.current, { width: slot.current.parentElement.clientWidth, onError: setError })
+      .then(() => live && setGis('on'))
+      .catch(() => live && setGis('off'))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (gis !== 'off')
+    return (
+      <>
+        <div ref={slot} className={`gsi-slot${gis === 'on' ? ' is-ready' : ''}`} />
+        {error && <p className="xf-error">{error}</p>}
+      </>
+    )
   return (
     <>
       <button
