@@ -5,7 +5,8 @@ import { AvatarStack } from '../components/Avatar.jsx'
 import Ticket from '../components/Ticket.jsx'
 import { Chevron, Globe } from '../components/Icons.jsx'
 import { useAuth } from '../auth.jsx'
-import { AccountButton, SignInCard } from '../components/SignIn.jsx'
+import { AccountButton } from '../components/SignIn.jsx'
+import Splash from './Splash.jsx'
 
 export default function Home() {
   const [tab, setTab] = useState('upcoming')
@@ -16,6 +17,7 @@ export default function Home() {
   const auth = useAuth()
   const name = auth.user?.user_metadata?.full_name || auth.user?.user_metadata?.name
   const noneMatched = auth.status === 'ready' && !trips.some((t) => auth.canSee(t.id))
+  if (auth.status === 'signedOut') return <Splash />
 
   return (
     <main className="home">
@@ -35,7 +37,6 @@ export default function Home() {
         </div>
       </header>
 
-      {auth.status === 'signedOut' && <SignInCard />}
       {noneMatched && (
         <p className="notice">
           {name ? `We couldn’t find ${name} on any trip yet.` : 'We couldn’t match you to a trip yet.'} If you’re going on

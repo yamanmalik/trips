@@ -1,8 +1,27 @@
 // Projected cost per person: one big number, a smooth cumulative trend line over
 // the trip's days, and a breakdown by category. All figures are estimates.
+import { useEffect, useState } from 'react'
 import { money } from '../lib.js'
+import { fetchRates } from '../expenses/money.js'
 
-const COLORS = { hotels: '#5856d6', transport: '#007aff', food: '#ff9500', activities: '#ff2d55' }
+const COLORS = { hotels: '#b8a2ff', transport: '#7fb0ff', food: '#e9b44c', activities: '#ff8a75' }
+const GOLD = '#e9b44c'
+
+// Show the estimate in the travelers' other currencies too (free ECB rates, cached).
+function useAlt(total, codes) {
+  const [alt, setAlt] = useState([])
+  useEffect(() => {
+    let live = true
+    fetchRates('USD')
+      .then((r) => live && setAlt(codes.filter((c) => r[c]).map((c) => ({ c, v: Math.round((total * r[c]) / 10) * 10 }))))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [total, codes.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  return alt
+}
+const SYMBOL = { CAD: 'C$', GBP: '£', EUR: '€', CNY: '¥', HKD: 'HK$' }
 
 const DAY = 86400000
 const parse = (iso) => {
@@ -28,6 +47,9 @@ function smooth(pts) {
 
 export default function CostProjection({ trip }) {
   const pr = trip.projection
+  const all = pr ? pr.items.reduce((a, i) => a + i.amount, 0) : 0
+  const codes = [...new Set(['CAD', ...(trip.currencies || [])])].filter((c) => c !== 'USD').slice(0, 2)
+  const alt = useAlt(Math.round(all / 50) * 50, codes)
   if (!pr) return null
   const items = pr.items.filter((i) => i.amount > 0)
   const total = items.reduce((a, i) => a + i.amount, 0)
@@ -48,7 +70,7 @@ export default function CostProjection({ trip }) {
   const end = parse(trip.end)
   const mid = new Date(start.getTime() + Math.round((end - start) / DAY / 2) * DAY)
   const gid = `cp-${trip.id}`
-  const accent = trip.accent || '#d9482f'
+  const accent = GOLD
 
   return (
     <section className="cp">
@@ -58,9 +80,16 @@ export default function CostProjection({ trip }) {
           <div>
             <p className="mono-label">Per person · estimate</p>
             <p className="cp-total">~{money(rounded)}</p>
-            <p className="cp-sub">
-              {trip.length} · about {money(Math.round(total / w.length))} a day
-            </p>
+            <div className="cp-chips">
+              {alt.map((a) => (
+                <span key={a.c}>
+                  ≈ {SYMBOL[a.c] || a.c + ' '}
+                  {a.v.toLocaleString('en-US')}
+                </span>
+              ))}
+              <span>{money(Math.round(total / w.length))} / day</span>
+              <span>{trip.length}</span>
+            </div>
           </div>
         </div>
 
@@ -77,6 +106,7 @@ export default function CostProjection({ trip }) {
             ))}
             <g className="cp-reveal">
               <path d={area} fill={`url(#${gid})`} />
+              <path d={line} fill="none" stroke={accent} strokeOpacity="0.2" strokeWidth="12" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               <path d={line} fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             </g>
           </svg>
@@ -90,14 +120,14 @@ export default function CostProjection({ trip }) {
 
         <div className="cp-bar" aria-hidden="true">
           {items.map((i) => (
-            <span key={i.key} style={{ flexGrow: i.amount, background: COLORS[i.key] || '#8e8e93' }} />
+            <span key={i.key} style={{ flexGrow: i.amount, background: COLORS[i.key] || '#8a93a6' }} />
           ))}
         </div>
 
         <ul className="cp-list">
           {pr.items.map((i) => (
             <li key={i.key}>
-              <span className="cp-dot" style={{ background: COLORS[i.key] || '#8e8e93' }} />
+              <span className="cp-dot" style={{ background: COLORS[i.key] || '#8a93a6' }} />
               <span className="cp-label">
                 <strong>{i.label}</strong>
                 {i.note && <span>{i.note}</span>}

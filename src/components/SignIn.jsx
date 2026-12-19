@@ -4,12 +4,23 @@ import { GoogleLogo } from '../expenses/ui.jsx'
 import { useAuth } from '../auth.jsx'
 
 export function SignInCard({ title = 'Sign in to open your trips', text }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   return (
     <section className="signin">
       <h2>{title}</h2>
       <p>{text || 'Sign in with Google. You’ll see the trips you’re on, with the plan and shared expenses.'}</p>
+      <SignInButton />
+      <p className="signin-fine">
+        We use your Google name to match you to your trips. <a href="#/privacy">Privacy</a>
+      </p>
+    </section>
+  )
+}
+
+export function SignInButton() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <>
       <button
         type="button"
         className="signin-btn"
@@ -28,10 +39,7 @@ export function SignInCard({ title = 'Sign in to open your trips', text }) {
         <GoogleLogo /> {busy ? 'Opening Google…' : 'Continue with Google'}
       </button>
       {error && <p className="xf-error">{error}</p>}
-      <p className="signin-fine">
-        We use your Google name to match you to your trips. <a href="#/privacy">Privacy</a>
-      </p>
-    </section>
+    </>
   )
 }
 
