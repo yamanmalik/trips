@@ -1,274 +1,296 @@
-import { asset, money, tripStatus, useReveal } from '../lib.js'
+import { useState } from 'react'
+import { asset, money, peopleFor, splitWhen, tripStatus } from '../lib.js'
+import { Avatar, AvatarStack } from '../components/Avatar.jsx'
+import Ticket from '../components/Ticket.jsx'
 import MapsButton from '../components/MapsButton.jsx'
-import DayCarousel from '../components/DayCarousel.jsx'
 import TripMap from '../components/TripMap.jsx'
 import Flag from '../components/Flag.jsx'
+import { Chevron } from '../components/Icons.jsx'
 
 export default function TripPage({ trip }) {
-  const ref = useReveal()
   const status = tripStatus(trip)
   return (
-    <main className="trip" ref={ref} style={{ '--accent': trip.accent }}>
+    <main className="trip">
       <header className="hero">
         <img className="hero-img" src={asset(trip.image)} alt="" />
-        <div className="hero-shade" />
-        <a className="back" href="#/">← All trips</a>
-        {trip.participants && (
-          <aside className="people">
-            <p className="people-title">Trip Participants</p>
-            <ul>
-              {trip.participants.map((p) => (
-                <li key={p.name}>
-                  <Flag code={p.country} />
-                  <span className="people-name">{p.name}</span>
-                  <span className="people-sep" aria-hidden="true">·</span>
-                  <span className="people-city">{p.city}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
-        <div className="hero-body">
-          <span className={`pill pill--${status.tone}`}>{status.label}</span>
-          <h1>
-            {trip.title} <em>{trip.year}</em>
-          </h1>
-          <p className="hero-date">{trip.dateLabel}</p>
-        </div>
+        <a className="glass-btn hero-back" href="#/" aria-label="All trips">
+          <svg width="11" height="19" viewBox="0 0 10 17" fill="none" aria-hidden="true">
+            <path d="M8.5 1.5 1.5 8.5 8.5 15.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </a>
+        <ShareButton title={`${trip.title} ${trip.year}`} />
+        <span className="hero-people">
+          <AvatarStack people={trip.participants} size="lg" glass />
+        </span>
       </header>
 
-      <div className="wrap">
-        <section className="intro reveal">
-          <p className="lede">{trip.summary}</p>
-          <MapsButton url={trip.mapsUrl} label="Open Google Maps list" />
-        </section>
+      <div className="sheet">
+        <div className="trip-grid">
+          <aside className="trip-side">
+            <p className="countdown">{status.label}</p>
+            <h1>
+              {trip.title} {trip.year}
+            </h1>
+            <Ticket trip={trip} />
+            <p className="lede">{trip.summary}</p>
+            <MapsButton url={trip.mapsUrl} label="Open Google Maps list" />
 
-        {trip.stops && trip.stops.length > 2 && <RouteStrip stops={trip.stops} />}
-        {trip.days && <DayCarousel days={trip.days} fallbackImage={trip.image} />}
-        {trip.dining && <Dining dining={trip.dining} />}
-        {trip.costs && <Costs trip={trip} />}
-        {trip.flights && <Flights flights={trip.flights} />}
-        {trip.stops?.map((s, i) => <Stop key={s.city} stop={s} index={i} />)}
-        {trip.tips && <Tips tips={trip.tips} />}
-        {trip.photos && <Photos photos={trip.photos} />}
-        {trip.ideas && <Ideas ideas={trip.ideas} />}
-        {trip.maps && (
-          <section className="block">
-            <h2 className="block-title reveal">{trip.maps.length > 1 ? 'Maps' : 'Map'}</h2>
-            <div className="tmaps">
-              {trip.maps.map((m) => (
-                <TripMap key={m.title} map={m} />
-              ))}
-            </div>
-          </section>
-        )}
+            {trip.participants && (
+              <Group label="Who's going">
+                {trip.participants.map((p) => (
+                  <div className="row" key={p.id}>
+                    <Avatar person={p} size="lg" />
+                    <span className="row-main">
+                      {p.name} <Flag code={p.country} />
+                    </span>
+                    <span className="chip">{p.from}</span>
+                  </div>
+                ))}
+              </Group>
+            )}
+
+            {trip.costs && <Costs trip={trip} />}
+          </aside>
+
+          <div className="trip-main">
+            <h2 className="section-title">Itinerary</h2>
+            {trip.stops ? <StopsTimeline trip={trip} /> : trip.days ? <DaysTimeline trip={trip} /> : null}
+
+            {trip.dining && (
+              <Group label={trip.dining.title} note={trip.dining.note}>
+                {trip.dining.items.map((f) => (
+                  <div className="row row--tall" key={f.name}>
+                    <span className="row-main">
+                      <strong>{f.name}</strong>
+                      <span className="row-sub">{f.note}</span>
+                    </span>
+                    <span className="tag-halal">Halal</span>
+                  </div>
+                ))}
+              </Group>
+            )}
+
+            {trip.tips && <Tips tips={trip.tips} />}
+
+            {trip.maps && (
+              <section>
+                <h2 className="section-title">{trip.maps.length > 1 ? 'Maps' : 'Map'}</h2>
+                <div className="tmaps">
+                  {trip.maps.map((m) => (
+                    <TripMap key={m.title} map={m} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
       </div>
     </main>
   )
 }
 
-function RouteStrip({ stops }) {
+function ShareButton({ title }) {
+  const [copied, setCopied] = useState(false)
+  const share = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) await navigator.share({ title, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1800)
+      }
+    } catch {
+      /* closed the share sheet */
+    }
+  }
   return (
-    <nav className="route reveal" aria-label="Route">
-      {stops.map((s, i) => (
-        <a key={s.city} href={`#stop-${i}`} onClick={(e) => jump(e, `stop-${i}`)} className="route-stop">
-          <span className="route-dot" />
-          <span className="route-city">{s.city}</span>
-          <span className="route-dates">{s.dates}</span>
-        </a>
-      ))}
-    </nav>
+    <button type="button" className="glass-btn hero-share" onClick={share} aria-label="Share this trip">
+      {copied ? (
+        <span className="copied">Link copied</span>
+      ) : (
+        <svg width="18" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+        </svg>
+      )}
+    </button>
   )
 }
 
-// Hash routing owns location.hash, so in-page jumps scroll instead.
-function jump(e, id) {
-  e.preventDefault()
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function Group({ label, note, children }) {
+  return (
+    <section className="group-wrap">
+      <h2 className="group-label">{label}</h2>
+      <div className="group">{children}</div>
+      {note && <p className="group-note">{note}</p>}
+    </section>
+  )
 }
 
 function Costs({ trip }) {
-  const hotelTotal = trip.stops.reduce((sum, s) => sum + s.hotel.price, 0)
+  const c = trip.costs
   return (
-    <section className="block reveal">
-      <h2 className="block-title">Expected costs</h2>
-      <div className="costs">
-        <div className="cost-big">
-          <span className="cost-num">~{money(trip.costs.totalPerPerson)}</span>
-          <span className="cost-cap">per person</span>
+    <Group label="Expected cost per person" note={c.note}>
+      {c.perPerson.map((l) => (
+        <div className="row" key={l.label}>
+          <span className="row-main">{l.label}</span>
+          <span className="row-value">~{money(l.amount)}</span>
         </div>
-        <div className="cost-lines">
-          {trip.costs.perPerson.map((c) => (
-            <div className="cost-line" key={c.label}>
-              <span>{c.label}</span>
-              <span>~{money(c.amount)}</span>
-            </div>
-          ))}
-          <div className="cost-line cost-line--muted">
-            <span>All hotels, whole group</span>
-            <span>{money(hotelTotal)}</span>
-          </div>
-        </div>
+      ))}
+      <div className="row row--total">
+        <span className="row-main">Total</span>
+        <span className="row-value">~{money(c.totalPerPerson)}</span>
       </div>
-      <p className="note">{trip.costs.note}</p>
-    </section>
+    </Group>
   )
 }
 
-function Flights({ flights }) {
-  return (
-    <section className="block reveal">
-      <h2 className="block-title">Flights</h2>
-      <div className="flights">
-        {flights.map((f) => (
-          <div className="flight" key={f.label}>
-            <span className="flight-label">{f.label}</span>
-            <strong>{f.detail}</strong>
-            <span className="muted">{f.when}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Stop({ stop, index }) {
-  return (
-    <section className={`stop reveal ${index % 2 ? 'stop--flip' : ''}`} id={`stop-${index}`}>
-      <div className="stop-media">
-        <img src={asset(stop.image)} alt={stop.city} loading="lazy" />
-        <span className="stop-num">{String(index + 1).padStart(2, '0')}</span>
-      </div>
-      <div className="stop-body">
-        <p className="eyebrow">
-          {stop.dates}
-          {stop.nights ? ` · ${stop.nights} nights` : ''}
-        </p>
-        <h2>{stop.city}</h2>
-        <p className="muted arrive">{stop.arrive}</p>
-
-        {stop.hotel && (
-          <div className="hotel">
-            <div>
-              <span className="tag">Hotel · whole stay · not booked</span>
-              <strong>{stop.hotel.name}</strong>
-            </div>
-            <span className="hotel-price">{money(stop.hotel.price)}</span>
-          </div>
-        )}
-
-        <h3>Plan</h3>
-        <ul className="list">
-          {stop.plan.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-
-        <h3>Eat</h3>
-        <div className="food">
-          {stop.food.halal.map((f) => (
-            <div className="food-item" key={f.name}>
-              <span className="tag tag--halal">Halal</span>
-              <strong>{f.name}</strong>
-              <span className="muted">{f.note}</span>
-            </div>
-          ))}
-          {stop.food.other.map((f) => (
-            <div className="food-item" key={f.name}>
-              <span className="tag">Local pick</span>
-              <strong>{f.name}</strong>
-              <span className="muted">{f.note}</span>
-            </div>
-          ))}
-        </div>
-
-        <MapsButton url={stop.mapsUrl} label={`${stop.city} saved list`} small />
-      </div>
-    </section>
-  )
-}
+const TIP_COLORS = ['#248a3d', '#0062cc', '#c93400', '#5856d6', '#8e4ec6']
 
 function Tips({ tips }) {
   return (
-    <section className="block reveal">
-      <h2 className="block-title">Before you go</h2>
-      <div className="tips">
-        {tips.map((t) => (
-          <div className="tip" key={t.title}>
-            <strong>{t.title}</strong>
-            <p>{t.body}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Ideas({ ideas }) {
-  return (
-    <section className="block reveal">
-      <h2 className="block-title">Ideas</h2>
-      <ul className="list list--ideas">
-        {ideas.map((i) => (
-          <li key={i}>{i}</li>
-        ))}
-      </ul>
-      <p className="note">Details to come.</p>
-    </section>
-  )
-}
-
-function Photos({ photos }) {
-  return (
-    <section className="photos reveal">
-      {photos.map((p) => (
-        <figure key={p.src} className="photo">
-          <img src={asset(p.src)} alt={p.caption} loading="lazy" />
-          <figcaption>{p.caption}</figcaption>
-        </figure>
+    <Group label="Before you go">
+      {tips.map((t, i) => (
+        <details className="row-details" key={t.title}>
+          <summary className="row">
+            <span className="row-icon" style={{ background: TIP_COLORS[i % TIP_COLORS.length] }} aria-hidden="true">
+              {t.title[0]}
+            </span>
+            <span className="row-main">{t.title}</span>
+            <Chevron />
+          </summary>
+          <p className="row-body">{t.body}</p>
+        </details>
       ))}
-    </section>
+    </Group>
   )
 }
 
-function Days({ days }) {
+function Edge({ item, end }) {
   return (
-    <section className="block reveal">
-      <h2 className="block-title">The plan</h2>
-      <ol className="days">
-        {days.map((d, i) => (
-          <li className="day" key={d.title}>
-            <span className="day-num">{String(i + 1).padStart(2, '0')}</span>
-            <div>
-              <p className="eyebrow">{d.when}</p>
-              <h3 className="day-title">{d.title}</h3>
-              <ul className="list">
-                {d.items.map((it) => (
-                  <li key={it}>{it}</li>
+    <li className={`tl-item tl-edge ${end ? 'tl-edge--end' : ''}`}>
+      <div className="tl-rail">
+        <span className={end ? 'tl-dot' : 'tl-ring'} />
+        {!end && <span className="tl-line" />}
+      </div>
+      <div className="tl-edge-body">
+        <p className="tl-sub">{item.when}</p>
+        <p className="tl-strong">{item.title}</p>
+      </div>
+    </li>
+  )
+}
+
+function StopsTimeline({ trip }) {
+  return (
+    <ol className="tl">
+      {trip.departLeg && <Edge item={trip.departLeg} />}
+      {trip.stops.map((s, i) => (
+        <li className="tl-item" key={s.city} id={`stop-${i}`}>
+          <div className="tl-rail">
+            <span className="tl-code">{s.code}</span>
+            <span className="tl-line" />
+          </div>
+          <details className="tl-card">
+            <summary className="tl-head">
+              <img src={asset(s.image)} alt="" loading="lazy" />
+              <span className="tl-text">
+                <strong>{s.city}</strong>
+                <span className="tl-sub">
+                  {s.dates} · {s.nights} nights
+                </span>
+                {s.hotel && <span className="tl-hotel">{s.hotel.name}</span>}
+              </span>
+              <Chevron />
+            </summary>
+            <div className="tl-more">
+              {s.arrive && <p className="tl-sub">{s.arrive}</p>}
+              {s.hotel && (
+                <p className="tl-price">
+                  Hotel, whole stay, not booked: <strong>{money(s.hotel.price)}</strong>
+                </p>
+              )}
+              <h3 className="mini-label">Plan</h3>
+              <ul className="bullets">
+                {s.plan.map((p) => (
+                  <li key={p}>{p}</li>
                 ))}
               </ul>
+              <h3 className="mini-label">Eat</h3>
+              <ul className="eats">
+                {[...s.food.halal.map((f) => ({ ...f, halal: true })), ...s.food.other].map((f) => (
+                  <li key={f.name}>
+                    <span>
+                      <strong>{f.name}</strong>
+                      <span className="tl-sub">{f.note}</span>
+                    </span>
+                    {f.halal && <span className="tag-halal">Halal</span>}
+                  </li>
+                ))}
+              </ul>
+              <MapsButton url={s.mapsUrl} label={`${s.city} saved list`} small />
             </div>
-          </li>
-        ))}
-      </ol>
-    </section>
+          </details>
+        </li>
+      ))}
+      {trip.homeLeg && <Edge item={trip.homeLeg} end />}
+    </ol>
   )
 }
 
-function Dining({ dining }) {
+function DaysTimeline({ trip }) {
   return (
-    <section className="block reveal">
-      <h2 className="block-title">{dining.title}</h2>
-      <div className="dining">
-        {dining.items.map((f) => (
-          <div className="food-item" key={f.name}>
-            <span className="tag tag--halal">Halal</span>
-            <strong>{f.name}</strong>
-            <span className="muted">{f.note}</span>
-          </div>
-        ))}
-      </div>
-      {dining.note && <p className="note">{dining.note}</p>}
-    </section>
+    <ol className="tl">
+      {trip.days.map((d, i) => {
+        const w = splitWhen(d.when)
+        const sameAsPrev = i > 0 && trip.days[i - 1].when === d.when
+        const last = i === trip.days.length - 1
+        const who = peopleFor(trip, d.who)
+        return (
+          <li className="tl-item" key={d.when + d.title}>
+            <div className="tl-rail">
+              {!sameAsPrev && (
+                <span className="tl-date">
+                  <span className="tl-dow">{w.dow}</span>
+                  <span className="tl-day">{w.day}</span>
+                </span>
+              )}
+              {!last && <span className="tl-line" />}
+            </div>
+            <article className="tl-card tl-card--day">
+              <div className="tl-head">
+                <img src={asset(d.image || trip.image)} alt="" loading="lazy" />
+                <span className="tl-text">
+                  {(who.length > 0 || d.tag) && (
+                    <span className="tl-who">
+                      <AvatarStack people={who} size="sm" />
+                      {d.tag && <span className="mono-label">{d.tag}</span>}
+                    </span>
+                  )}
+                  <strong>{d.title}</strong>
+                  {w.note && <span className="tl-sub">{w.note}</span>}
+                </span>
+              </div>
+              {d.schedule ? (
+                <ul className="sched">
+                  {d.schedule.map(([t, what]) => (
+                    <li key={t}>
+                      <span className="sched-when">{t}</span>
+                      <span>{what}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="bullets">
+                  {d.items.map((it) => (
+                    <li key={it}>{it}</li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

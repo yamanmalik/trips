@@ -1,5 +1,3 @@
-import { useEffect, useRef } from 'react'
-
 export const asset = (path) => import.meta.env.BASE_URL + path
 
 const DAY = 86400000
@@ -21,30 +19,18 @@ export function tripStatus(trip, now = new Date()) {
 
 export const money = (n) => '$' + n.toLocaleString('en-US')
 
-// Adds .is-visible to elements with .reveal as they scroll into view.
-export function useReveal() {
-  const ref = useRef(null)
-  useEffect(() => {
-    const root = ref.current
-    if (!root) return
-    const els = root.querySelectorAll('.reveal')
-    if (!('IntersectionObserver' in window)) {
-      els.forEach((el) => el.classList.add('is-visible'))
-      return
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('is-visible')
-            io.unobserve(e.target)
-          }
-        })
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
-    )
-    els.forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [])
-  return ref
+
+// Participants by id, in the order given.
+export function peopleFor(trip, ids = []) {
+  return ids.map((id) => trip.participants?.find((p) => p.id === id)).filter(Boolean)
+}
+
+// 'Sun Dec 27 (TBD)' -> { dow: 'Sun', day: '27', note: '(TBD)' }
+export function splitWhen(when = '') {
+  const m = when.match(/^(\w{3})\s+\w{3}\s+(\d{1,2})\s*(.*)$/)
+  return m ? { dow: m[1], day: m[2], note: m[3] } : { dow: '', day: when, note: '' }
+}
+
+export function isPast(trip, now = new Date()) {
+  return tripStatus(trip, now).tone === 'past'
 }

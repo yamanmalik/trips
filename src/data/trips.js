@@ -2,22 +2,43 @@
 //
 // Google Maps saved lists: paste the share link of each list into `mapsUrl`.
 // (In Google Maps: Saved → your list → Share → Copy link.)
-// Leave it as '' and the button shows as "Link coming soon".
+// Leave it as '' and the button stays hidden.
+//
+// participants: id + initials draw the round avatars; `from` is the airport shown in "Who's going".
+// arrivals: one leg per destination airport. Each leg lists the airports people fly in from
+// (`from`, by participant id) and who is already there (`here`). Legs draw the merged route ticket.
 
 export const trips = [
   {
     id: 'china',
     participants: [
-      { name: 'Yaman Malik', city: 'New York City', country: 'US' },
-      { name: 'Shehryar Malik', city: 'Ottawa', country: 'CA' },
-      { name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA' },
+      { id: 'yaman', initials: 'YM', name: 'Yaman Malik', city: 'New York City', country: 'US', from: 'JFK' },
+      { id: 'shehryar', initials: 'SM', name: 'Shehryar Malik', city: 'Ottawa', country: 'CA', from: 'YUL' },
+      { id: 'abeer', initials: 'AL', name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA', from: 'YYZ' },
     ],
+    arrivals: [
+      {
+        to: 'PEK',
+        label: 'Beijing · May 14',
+        from: [
+          { code: 'JFK', who: ['yaman'] },
+          { code: 'YUL', who: ['shehryar'] },
+          { code: 'YYZ', who: ['abeer'] },
+        ],
+      },
+    ],
+    departLeg: { when: 'Thu May 13 · everyone flies to Beijing', title: 'JFK, YUL and YYZ to PEK' },
+    homeLeg: { when: 'Mon May 31 · Cathay Pacific', title: 'Home from Hong Kong' },
     title: 'China',
     subtitle: 'Beijing · Shanghai · Zhangjiajie · Chongqing · Hong Kong',
     year: '2027',
     start: '2027-05-13',
     end: '2027-05-31',
     dateLabel: 'May 13 – 31, 2027',
+    shortDates: 'May 13–31',
+    length: '18 days',
+    stat: { label: 'Per person', value: '~$1,100' },
+    cardStat: { label: 'Cities', value: '5' },
     image: 'img/china.jpg',
     accent: '#e8563f',
     mapsUrl: '',
@@ -46,6 +67,7 @@ export const trips = [
     stops: [
       {
         city: 'Beijing',
+        code: 'PEK',
         dates: 'May 14 – 17',
         nights: 3,
         image: 'img/greatwall.jpg',
@@ -71,6 +93,7 @@ export const trips = [
       },
       {
         city: 'Shanghai',
+        code: 'SHA',
         dates: 'May 17 – 21',
         nights: 4,
         image: 'img/shanghai.jpg',
@@ -97,6 +120,7 @@ export const trips = [
       },
       {
         city: 'Zhangjiajie',
+        code: 'DYG',
         dates: 'May 21 – 25',
         nights: 4,
         image: 'img/zhangjiajie.jpg',
@@ -118,6 +142,7 @@ export const trips = [
       },
       {
         city: 'Chongqing',
+        code: 'CKG',
         dates: 'May 25 – 29',
         nights: 4,
         image: 'img/chongqing.jpg',
@@ -141,6 +166,7 @@ export const trips = [
       },
       {
         city: 'Hong Kong',
+        code: 'HKG',
         dates: 'May 29 – 31',
         nights: 2,
         image: 'img/hongkong.jpg',
@@ -173,9 +199,12 @@ export const trips = [
   {
     id: 'nyc',
     participants: [
-      { name: 'Yaman Malik', city: 'New York City', country: 'US' },
-      { name: 'Fehaan Malik', city: 'Mississauga', country: 'CA' },
-      { name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA' },
+      { id: 'yaman', initials: 'YM', name: 'Yaman Malik', city: 'New York City', country: 'US', from: 'Home base' },
+      { id: 'fehaan', initials: 'FM', name: 'Fehaan Malik', city: 'Mississauga', country: 'CA', from: 'YYZ' },
+      { id: 'abeer', initials: 'AL', name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA', from: 'YYZ' },
+    ],
+    arrivals: [
+      { to: 'NYC', label: 'Home base', here: ['yaman'], from: [{ code: 'YYZ', who: ['fehaan', 'abeer'] }] },
     ],
     title: 'NYC Christmas',
     subtitle: 'New York City',
@@ -183,6 +212,9 @@ export const trips = [
     start: '2026-12-25',
     end: '2026-12-30',
     dateLabel: 'Dec 25 – 30, 2026',
+    shortDates: 'Dec 25–30',
+    length: '6 days',
+    stat: { label: 'Guests', value: '2' },
     image: 'img/nyc.jpg',
     accent: '#3f7be8',
     mapsUrl: '',
@@ -192,6 +224,8 @@ export const trips = [
       {
         when: 'Fri Dec 25',
         title: 'Arrive',
+        who: ['fehaan', 'abeer'],
+        tag: 'Flying in from YYZ',
         image: 'img/nyc.jpg',
         items: [
           'Evening arrival.',
@@ -282,10 +316,14 @@ export const trips = [
   {
     id: 'london-monaco',
     participants: [
-      { name: 'Yaman Malik', city: 'New York City', country: 'US' },
-      { name: 'Abdullah Al-Rubaye', city: 'Mississauga', country: 'CA' },
-      { name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA' },
-      { name: 'Mohib Mahmood', city: 'London', country: 'GB' },
+      { id: 'yaman', initials: 'YM', name: 'Yaman Malik', city: 'New York City', country: 'US', from: 'JFK' },
+      { id: 'abeer', initials: 'AL', name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA', from: 'YYZ → LGW' },
+      { id: 'abdullah', initials: 'AA', name: 'Abdullah Al-Rubaye', city: 'Mississauga', country: 'CA', from: 'YYZ → LGW' },
+      { id: 'mohib', initials: 'MM', name: 'Mohib Mahmood', city: 'London', country: 'GB', from: 'In London' },
+    ],
+    arrivals: [
+      { to: 'LHR', label: 'Heathrow', here: ['mohib'], from: [{ code: 'JFK', who: ['yaman'] }] },
+      { to: 'LGW', label: 'Gatwick · a day early', from: [{ code: 'YYZ', who: ['abeer', 'abdullah'] }] },
     ],
     title: 'London & Monaco',
     subtitle: 'Nice · Monaco · London',
@@ -293,6 +331,9 @@ export const trips = [
     start: '2027-01-11',
     end: '2027-01-18',
     dateLabel: 'Jan 11 – 18, 2027',
+    shortDates: 'Jan 11–18',
+    length: '8 days',
+    stat: { label: 'Cities', value: '3' },
     image: 'img/london.jpg',
     image2: 'img/monaco.jpg',
     accent: '#c9a24a',
@@ -302,8 +343,23 @@ export const trips = [
     days: [
       {
         when: 'Mon Jan 11',
-        title: 'Fly to London',
+        title: 'Gatwick, bowling and planespotting',
         image: 'img/d-plane.jpg',
+        who: ['abeer', 'abdullah'],
+        tag: 'Early arrivals',
+        schedule: [
+          ['Morning', 'Land at Gatwick, head over to Heathrow.'],
+          ['Check in', 'The new Marriott near Heathrow, the one with the rooftop.'],
+          ['Afternoon', 'Airport Bowl in Harlington.'],
+          ['Sunset', 'Watch planes land at Heathrow from the Marriott roof.'],
+          ['Dinner', 'Out in Hounslow.'],
+        ],
+      },
+      {
+        when: 'Mon Jan 11',
+        title: 'Overnight to Heathrow',
+        image: 'img/d-plane.jpg',
+        who: ['yaman'],
         items: ['Overnight Virgin Atlantic flight, JFK → London Heathrow.'],
       },
       {
@@ -311,7 +367,7 @@ export const trips = [
         title: 'Heathrow to Nice',
         image: 'img/d-nice.jpg',
         items: [
-          'Land at Heathrow in the morning, then British Airways LHR → Nice at 11:30 AM.',
+          'Yaman lands at Heathrow in the morning and everyone meets there. British Airways LHR → Nice at 11:30 AM.',
           'Check in at the Radisson Blu Hotel, Nice (on the Promenade des Anglais).',
           'Sunset walk along the Promenade des Anglais, then Vieux Nice for dinner.',
         ],
@@ -339,14 +395,14 @@ export const trips = [
       },
       {
         when: 'Fri Jan 15',
-        title: 'Palace, Piccadilly and Oxford Street',
+        title: 'Palace, Piccadilly and Camden',
         image: 'img/d-palace.jpg',
         image2: 'img/d-piccadilly.jpg',
         items: [
           'Buckingham Palace (check the Changing of the Guard schedule; winter is every other day).',
           'Big Ben and Westminster, then up to Piccadilly Circus.',
           'Shopping on Oxford Street and Regent Street.',
-          'Evening bowling at Airport Bowl in Harlington, near where we start.',
+          'Late afternoon at Camden Market: street food and the stalls along the canal (most stalls close around 6 PM).',
         ],
       },
       {
@@ -393,6 +449,7 @@ export const trips = [
         pins: [
           { name: 'Heathrow', icon: '✈️', lat: 51.4677, lng: -0.4588 },
           { name: 'Airport Bowl', icon: '🎳', lat: 51.4811, lng: -0.4316 },
+          { name: 'Camden Market', icon: '🛍️', lat: 51.5415, lng: -0.1466 },
           { name: 'West Ealing', icon: '🏘️', lat: 51.5136, lng: -0.3209 },
           { name: 'Buckingham Palace', icon: '👑', lat: 51.5008, lng: -0.143 },
           { name: 'Big Ben', icon: '🕰️', lat: 51.5007, lng: -0.1246 },

@@ -53,7 +53,7 @@ export default function TripMap({ map }) {
   }
 
   return (
-    <div className="tmap reveal">
+    <div className="tmap">
       <h3 className="tmap-title">{map.title}</h3>
       <div className="tmap-map" ref={el} />
       <div className="tmap-chips">
