@@ -70,6 +70,20 @@ export default function TripPage({ trip }) {
               </Group>
             )}
 
+            {trip.food && (
+              <Group label={trip.food.title} note={trip.food.note}>
+                {trip.food.items.map((f) => (
+                  <div className="row row--tall" key={f.name}>
+                    <span className="row-main">
+                      <strong>{f.name}</strong>
+                      <span className="row-sub">{f.note}</span>
+                    </span>
+                    {f.halal ? <span className="tag-halal">Halal</span> : <span className="chip">Ask</span>}
+                  </div>
+                ))}
+              </Group>
+            )}
+
             {trip.tips && <Tips tips={trip.tips} />}
 
             {trip.maps && (
