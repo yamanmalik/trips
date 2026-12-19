@@ -34,7 +34,14 @@ export function SignInButton() {
   if (gis !== 'off')
     return (
       <>
-        <div ref={slot} className={`gsi-slot${gis === 'on' ? ' is-ready' : ''}`} />
+        {/* Our button is the look; Google's real button sits on top, nearly
+            invisible, so the tap goes to Google and the popup names this site. */}
+        <div className={`gsi-wrap${gis === 'on' ? ' is-ready' : ''}`}>
+          <span className="signin-btn" aria-hidden="true">
+            <GoogleLogo /> Continue with Google
+          </span>
+          <div ref={slot} className="gsi-slot" />
+        </div>
         {error && <p className="xf-error">{error}</p>}
       </>
     )

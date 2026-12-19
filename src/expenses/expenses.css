@@ -24,7 +24,7 @@
 .xp-google {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px;
   min-height: 50px; width: min(100%, 320px); border-radius: 14px; border: 1px solid var(--sep);
-  background: #fff; color: #1f1f1f; border-color: transparent; font-size: 17px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.1s;
+  background: #1e2330; color: var(--ink); border-color: #343b4d; font-size: 17px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.1s;
 }
 .xp-google:active { transform: scale(0.98); background: var(--bg); }
 .xp-google:disabled { opacity: 0.6; }
