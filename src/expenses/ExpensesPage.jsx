@@ -3,6 +3,7 @@ import { Avatar } from '../components/Avatar.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import * as api from './api.js'
 import { useAuth } from '../auth.jsx'
+import { SignInButton } from '../components/SignIn.jsx'
 import { computeBalances, convertMinor, fetchRates, formatMoney, simplifyDebts, CURRENCIES } from './money.js'
 import ExpenseSheet, { PaymentSheet } from './ExpenseSheet.jsx'
 import { CategoryIcon, GoogleLogo, Seg, Spinner, categoryOf, fmtDate } from './ui.jsx'
@@ -75,8 +76,6 @@ export default function ExpensesPage({ trip, invite }) {
 }
 
 function SignIn({ trip }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   return (
     <section className="xp-card xp-center">
       <div className="xp-hero-icons" aria-hidden="true">
@@ -86,24 +85,7 @@ function SignIn({ trip }) {
       </div>
       <h2>Split costs for this trip</h2>
       <p className="xp-muted">Add what you paid, split it any way, and see who owes whom in any currency. Only people on this trip can see it.</p>
-      <button
-        type="button"
-        className="xp-google"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          setError('')
-          try {
-            await api.signInWithGoogle()
-          } catch (e) {
-            setError(e.message)
-            setBusy(false)
-          }
-        }}
-      >
-        <GoogleLogo /> {busy ? 'Opening Google…' : 'Continue with Google'}
-      </button>
-      {error && <p className="xf-error">{error}</p>}
+      <SignInButton />
       <p className="xp-fine">
         We only use your name and email to match you to this trip. <a href="#/privacy">Privacy</a>
       </p>

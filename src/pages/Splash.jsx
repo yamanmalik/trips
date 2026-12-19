@@ -8,6 +8,9 @@ export default function Splash() {
   const shots = ['nyc', 'china', 'london-monaco'].map((id) => trips.find((t) => t.id === id)).filter(Boolean)
   return (
     <main className="splash">
+      <p className="splash-brand">
+        <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
+      </p>
       <div className="splash-photos" aria-hidden="true">
         {shots.map((t, i) => (
           <img key={t.id} className={`splash-photo splash-photo--${i}`} src={asset(t.image)} alt="" />

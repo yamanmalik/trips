@@ -63,18 +63,6 @@ export async function renderGoogleButton(el, { width, onError }) {
   })
 }
 
-export async function signInWithGoogle() {
-  sessionStorage.setItem(RETURN_KEY, window.location.hash || '#/')
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: window.location.origin + import.meta.env.BASE_URL,
-      queryParams: { prompt: 'select_account' },
-    },
-  })
-  if (error) throw error
-}
-
 // After Google sends the user back to /trips/?code=..., finish the sign-in and
 // put them back on the page they started from.
 export async function finishSignIn() {

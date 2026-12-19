@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { googleClientId, renderGoogleButton, signInWithGoogle, signOut } from '../expenses/api.js'
+import { googleClientId, renderGoogleButton, signOut } from '../expenses/api.js'
 import { GoogleLogo } from '../expenses/ui.jsx'
 import { useAuth } from '../auth.jsx'
 
@@ -17,7 +17,6 @@ export function SignInCard({ title = 'Sign in to open your trips', text }) {
 }
 
 export function SignInButton() {
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [gis, setGis] = useState(googleClientId ? 'loading' : 'off')
   const slot = useRef(null)
@@ -45,26 +44,16 @@ export function SignInButton() {
         {error && <p className="xf-error">{error}</p>}
       </>
     )
+  // Google's script was blocked (usually a content blocker) or failed to load.
   return (
     <>
-      <button
-        type="button"
-        className="signin-btn"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          setError('')
-          try {
-            await signInWithGoogle()
-          } catch (e) {
-            setError(e.message)
-            setBusy(false)
-          }
-        }}
-      >
-        <GoogleLogo /> {busy ? 'Opening Google…' : 'Continue with Google'}
+      <button type="button" className="signin-btn" onClick={() => window.location.reload()}>
+        <GoogleLogo /> Try again
       </button>
-      {error && <p className="xf-error">{error}</p>}
+      <p className="xf-error">
+        Google sign-in was blocked. Turn off content blockers for this site, or allow accounts.google.com, then try
+        again.
+      </p>
     </>
   )
 }
