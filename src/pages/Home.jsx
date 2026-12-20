@@ -7,6 +7,7 @@ import { useAuth } from '../auth.jsx'
 import { AccountButton } from '../components/SignIn.jsx'
 import { leaderboard } from '../accounts/api.js'
 import Login from './Login.jsx'
+import RankTile from '../components/RankTile.jsx'
 
 const HOUR = 3600000
 
@@ -35,7 +36,6 @@ export default function Home() {
   const [next, ...later] = upcoming
   const p = auth.profile || {}
   const first = (p.display_name || auth.user?.user_metadata?.full_name || '').split(' ')[0]
-  const me = board?.find((r) => r.is_me)
 
   return (
     <main className="home2">
@@ -60,16 +60,7 @@ export default function Home() {
       <div className="home2-body">
         {auth.status === 'error' && <p className="notice">Couldn’t load your trips: {auth.error}</p>}
 
-        <a className="stat-row" href="#/leaderboard">
-          <Ring count={p.countries?.length || 0} />
-          <span className="stat-main">
-            <strong>
-              {p.countries?.length || 0} countries{me ? ` · #${me.rank} on the board` : ''}
-            </strong>
-            <span>{me ? passNote(board, me) : board === null ? 'Loading the leaderboard…' : !p.onboarded_at ? 'Add your countries' : p.show_on_leaderboard === false ? 'You’re hidden from the leaderboard' : 'See the leaderboard'}</span>
-          </span>
-          <span className="stat-go">View</span>
-        </a>
+        <RankTile board={board} profile={p} href="#/leaderboard" />
 
         {later.length > 0 && (
           <>
@@ -149,12 +140,6 @@ export default function Home() {
   )
 }
 
-function passNote(board, me) {
-  const ahead = board.filter((r) => r.countries > me.countries).at(-1)
-  if (!ahead) return 'You’re top of the board'
-  const gap = ahead.countries - me.countries + 1
-  return `${gap} more to pass ${ahead.display_name.split(' ')[0]}`
-}
 
 function HeroTop() {
   return (
@@ -208,16 +193,3 @@ function Hero({ trip }) {
   )
 }
 
-function Ring({ count }) {
-  const R = 21
-  const C = 2 * Math.PI * R
-  return (
-    <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
-      <circle cx="26" cy="26" r={R} fill="none" stroke="#262b38" strokeWidth="6" />
-      <circle cx="26" cy="26" r={R} fill="none" stroke="#e9b44c" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, Math.max(count ? 0.04 : 0, count / 195)))} transform="rotate(-90 26 26)" />
-      <text x="26" y="31" textAnchor="middle" className="ring-num">
-        {count}
-      </text>
-    </svg>
-  )
-}
