@@ -222,3 +222,4 @@
 .lb-row--2 .lb-num { -webkit-text-stroke: 0; color: #c9ced8; }
 .lb-row--3 .lb-num { -webkit-text-stroke: 0; color: #c98a55; }
 .lb-row--me { border-color: var(--accent); }
+.login-exists { display: flex; justify-content: center; gap: 18px; margin-top: -4px; }

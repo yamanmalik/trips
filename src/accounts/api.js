@@ -14,7 +14,7 @@ function check({ data, error }) {
 
 function friendly(error) {
   const m = error?.message || String(error)
-  if (/invalid login credentials/i.test(m)) return 'That email and password don’t match.'
+  if (/invalid login credentials/i.test(m)) return 'That email and password don’t match. If you signed up with Google, use Continue with Google, or reset your password to add one.'
   if (/email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox for the link we sent.'
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.'
   if (/should be different/i.test(m)) return 'Choose a password you haven’t used here before.'
@@ -32,7 +32,11 @@ export async function signUp({ name, email, password }) {
   )
   // With email confirmation on, an address that already has an account comes back
   // with no identities (and no email is sent).
-  if (data.user && !data.user.identities?.length) throw new Error('That email already has an account. Sign in, or reset your password.')
+  if (data.user && !data.user.identities?.length) {
+    const e = new Error('That email already has an account. Sign in, or use Continue with Google if that’s how you joined. Forgot your password? Reset it below.')
+    e.code = 'exists'
+    throw e
+  }
   return data
 }
 

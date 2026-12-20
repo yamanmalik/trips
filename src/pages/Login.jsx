@@ -12,16 +12,19 @@ export default function Login() {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [exists, setExists] = useState(false)
   const [sent, setSent] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const go = (m) => {
     setMode(m)
     setError('')
+    setExists(false)
   }
 
   async function submit(e) {
     e.preventDefault()
     setError('')
+    setExists(false)
     if (mode === 'signup' && form.name.trim().length < 2) return setError('Add your name so friends know it’s you.')
     if (mode !== 'forgot' && mode !== 'signin' && form.password.length < 8) return setError('Use at least 8 characters for your password.')
     setBusy(true)
@@ -39,6 +42,7 @@ export default function Login() {
       }
     } catch (err) {
       setError(err.message)
+      setExists(err.code === 'exists')
     } finally {
       setBusy(false)
     }
@@ -138,6 +142,16 @@ export default function Login() {
               <p className="login-error" role="alert">
                 {error}
               </p>
+            )}
+            {exists && mode === 'signup' && (
+              <div className="login-exists">
+                <button type="button" className="login-link" onClick={() => go('signin')}>
+                  Sign in instead
+                </button>
+                <button type="button" className="login-link" onClick={() => go('forgot')}>
+                  Reset password
+                </button>
+              </div>
             )}
             <button type="submit" className="login-cta" disabled={busy || !form.email}>
               {busy ? 'One moment…' : mode === 'signup' ? 'Create account' : mode === 'signin' ? 'Sign in' : 'Send reset link'}
