@@ -238,7 +238,7 @@ export const countries = [
   ['US', 'United States', 'North America'],
   ['UY', 'Uruguay', 'South America'],
   ['UZ', 'Uzbekistan', 'Asia'],
-  ['VA', 'Holy See (Vatican City State)', 'Europe'],
+  ['VA', 'Vatican City', 'Europe'],
   ['VC', 'Saint Vincent and the Grenadines', 'North America'],
   ['VE', 'Venezuela', 'South America'],
   ['VG', 'Virgin Islands, British', 'North America'],
@@ -265,7 +265,7 @@ const ALIASES = {
   TR: 'turkey turkiye', US: 'usa america united states of america', GB: 'uk england scotland wales britain great britain',
   AE: 'uae dubai emirates', KR: 'korea', KP: 'korea dprk', RU: 'russia', CZ: 'czech republic', CI: 'ivory coast',
   CV: 'cape verde', MM: 'burma', SZ: 'swaziland', MK: 'macedonia', NL: 'holland', CD: 'drc congo kinshasa',
-  CG: 'congo brazzaville', VA: 'vatican', PS: 'palestine', BN: 'brunei', FM: 'micronesia', TW: 'taiwan',
+  CG: 'congo brazzaville', VA: 'vatican holy see rome', PS: 'palestine', BN: 'brunei', FM: 'micronesia', TW: 'taiwan',
   HK: 'hong kong', MO: 'macau macao', LA: 'lao', VN: 'viet nam', SA: 'ksa', BA: 'bosnia', TT: 'trinidad tobago',
 }
 export const fold = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
