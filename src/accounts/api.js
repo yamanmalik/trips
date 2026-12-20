@@ -27,7 +27,16 @@ function friendly(error) {
 // Names: letters plus spaces, dashes and dots (Mary-Jane, St. John, M.). Same rule as the database.
 const NAME = /^\p{L}[\p{L} .-]*$/u
 const NAME_BAD = /  |--|\.\.|[ -]$/
-export const cleanName = (s = '') => s.trim().replace(/\s+/g, ' ')
+// Names are tidied the same way everywhere: single spaces, and the first letter of the
+// first and last word upper-case ("mohib mahmood" -> "Mohib Mahmood"). The database does the same.
+const up1 = (w) => (w ? w.charAt(0).toLocaleUpperCase() + w.slice(1) : w)
+export const capFirst = (s = '') => s.replace(/^(\s*)(\S)/, (_, sp, c) => sp + c.toLocaleUpperCase())
+export const cleanName = (s = '') => {
+  const w = s.trim().replace(/\s+/g, ' ').split(' ')
+  w[0] = up1(w[0])
+  w[w.length - 1] = up1(w[w.length - 1])
+  return w.join(' ')
+}
 export const validName = (s) => NAME.test(cleanName(s)) && !NAME_BAD.test(cleanName(s)) && cleanName(s).length <= 40
 
 export const USERNAME = /^[A-Za-z0-9._]{3,30}$/

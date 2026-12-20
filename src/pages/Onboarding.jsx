@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { asset } from '../lib.js'
 import { countries, CONTINENTS, countryName, flag, searchCountries } from '../data/countries.js'
 import { useAuth } from '../auth.jsx'
-import { saveOnboarding } from '../accounts/api.js'
+import { saveOnboarding, cleanName, capFirst } from '../accounts/api.js'
 
 const SHORT = { 'North America': 'N. America', 'South America': 'S. America' }
 const WORLD = 195
@@ -51,7 +51,7 @@ export default function Onboarding({ edit = false }) {
   async function finish() {
     setBusy(true)
     try {
-      await saveOnboarding({ name: name.trim().slice(0, 32), home, countries: [...picked], isPublic })
+      await saveOnboarding({ name: cleanName(name).slice(0, 32), home, countries: [...picked], isPublic })
       await auth.reloadProfile()
       window.location.hash = edit ? '#/leaderboard' : '#/'
     } catch (e) {
@@ -141,7 +141,7 @@ function HomeStep({ name, setName, home, setHome }) {
       <p className="login-lede">Your home country shows as a flag next to your name.</p>
       <label className="onb-field">
         Display name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={32} autoComplete="nickname" />
+        <input value={name} onChange={(e) => setName(capFirst(e.target.value))} maxLength={32} autoComplete="nickname" />
       </label>
       <label className="onb-field">
         Home country

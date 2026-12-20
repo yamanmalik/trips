@@ -3,7 +3,7 @@ import { trips } from '../data/trips.js'
 import { asset, isPast } from '../lib.js'
 import { avatarColor } from '../components/Avatar.jsx'
 import { useAuth } from '../auth.jsx'
-import { leaderboard, saveOnboarding, changeEmail, cleanName } from '../accounts/api.js'
+import { leaderboard, saveOnboarding, changeEmail, cleanName, capFirst } from '../accounts/api.js'
 import { signOut } from '../expenses/api.js'
 import { countries, countryName, flag, searchCountries } from '../data/countries.js'
 import RankTile from '../components/RankTile.jsx'
@@ -307,7 +307,7 @@ export function Account() {
       <form className="login-form prof-form" onSubmit={save} noValidate>
         <label className="prof-field">
           <span>Name on the leaderboard</span>
-          <input value={display} onChange={(e) => setDisplay(e.target.value)} maxLength={40} autoComplete="name" />
+          <input value={display} onChange={(e) => setDisplay(capFirst(e.target.value))} maxLength={40} autoComplete="name" />
         </label>
         <div className="prof-field">
           <span>Username</span>

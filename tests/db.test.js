@@ -227,3 +227,17 @@ test('delete my account removes profile and countries', async () => {
   assert.equal((await db.query('select count(*)::int n from profiles where id = $1', [U.fake.id])).rows[0].n, 0)
   assert.equal((await db.query('select count(*)::int n from visited where user_id = $1', [U.fake.id])).rows[0].n, 0)
 })
+
+test('names start with a capital letter', async () => {
+  const cap = async (n) => (await db.query('select cap_name($1) c', [n])).rows[0].c
+  assert.equal(await cap('mohib mahmood'), 'Mohib Mahmood')
+  assert.equal(await cap('mary-jane van der berg'), 'Mary-jane van der Berg')
+  assert.equal(await cap('  st.  john '), 'St. John')
+  assert.equal(await cap('Élodie'), 'Élodie')
+  await as('mohib', `select set_my_details('mohib', 'mahmood', 'mohib.m2')`)
+  assert.equal((await as('mohib', 'select display_name from profiles where id = auth.uid()'))[0].display_name, 'Mohib Mahmood')
+  await db.query(`insert into auth.users values ('88888888-8888-8888-8888-888888888881', 'zed@example.com', null, '{"first_name":"zed","last_name":"lee","username":"zed.lee"}', '{"provider":"email"}')`)
+  const meta = (await db.query(`select raw_user_meta_data m from auth.users where id = '88888888-8888-8888-8888-888888888881'`)).rows[0].m
+  assert.equal(meta.full_name, 'Zed Lee')
+})
+

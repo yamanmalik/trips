@@ -17,7 +17,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [exists, setExists] = useState(false)
   const [sent, setSent] = useState('')
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const set = (k) => (e) => setForm({ ...form, [k]: k === 'first' || k === 'last' ? acct.capFirst(e.target.value) : e.target.value })
   const go = (m) => {
     setMode(m)
     setError('')
@@ -254,9 +254,11 @@ export function SetPassword({ onDone }) {
 export function PickUsername({ onDone }) {
   const { user, profile } = useAuth()
   const meta = user?.user_metadata || {}
-  const full = (meta.full_name || meta.name || profile?.display_name || '').trim().split(/\s+/)
-  const [first, setFirst] = useState(meta.first_name || full[0] || '')
-  const [last, setLast] = useState(meta.last_name || full.slice(1).join(' ') || '')
+  // Start from the name they use on the site now (it may have been edited since sign-up).
+  const current = (profile?.display_name || '').trim().split(/\s+/).filter(Boolean)
+  const full = (meta.full_name || meta.name || '').trim().split(/\s+/)
+  const [first, setFirst] = useState(acct.cleanName(current.length > 1 ? current[0] : meta.first_name || full[0] || current[0] || ''))
+  const [last, setLast] = useState(acct.cleanName(current.length > 1 ? current.slice(1).join(' ') : meta.last_name || full.slice(1).join(' ') || ''))
   const [name, setName] = useState(meta.username || '')
   const [free, setFree] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -289,11 +291,11 @@ export function PickUsername({ onDone }) {
           <div className="login-names">
             <label>
               <span className="sr-only">First name</span>
-              <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" autoComplete="given-name" maxLength={40} />
+              <input value={first} onChange={(e) => setFirst(acct.capFirst(e.target.value))} placeholder="First name" autoComplete="given-name" maxLength={40} />
             </label>
             <label>
               <span className="sr-only">Last name</span>
-              <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="family-name" maxLength={40} />
+              <input value={last} onChange={(e) => setLast(acct.capFirst(e.target.value))} placeholder="Last name" autoComplete="family-name" maxLength={40} />
             </label>
           </div>
           <UsernameField value={name} onChange={setName} onStatus={setFree} />
