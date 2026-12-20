@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { asset } from '../lib.js'
 import { SignInButton } from '../components/SignIn.jsx'
 import * as acct from '../accounts/api.js'
+import UsernameField from '../components/UsernameField.jsx'
 
 const TICKER = ['Beijing', 'Shanghai', 'Zhangjiajie', 'Chongqing', 'Hong Kong', 'London', 'Monaco', 'Nice', 'New York']
 
@@ -9,7 +10,8 @@ const TICKER = ['Beijing', 'Shanghai', 'Zhangjiajie', 'Chongqing', 'Hong Kong', 
 // sign up / sign in with Google or email. First-timers land on "Create account".
 export default function Login() {
   const [mode, setMode] = useState('signup') // signup | signin | forgot | sent
-  const [form, setForm] = useState({ first: '', last: '', email: '', password: '' })
+  const [form, setForm] = useState({ first: '', last: '', username: '', email: '', password: '' })
+  const [nameFree, setNameFree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [exists, setExists] = useState(false)
@@ -27,6 +29,7 @@ export default function Login() {
     setExists(false)
     if (mode === 'signup' && (!acct.validName(form.first) || !acct.validName(form.last)))
       return setError('Add your first and last name, using letters only. Dashes are fine (Mary-Jane).')
+    if (mode === 'signup' && !nameFree) return setError('Pick a username that isn’t taken.')
     if (mode !== 'forgot' && mode !== 'signin' && form.password.length < 8) return setError('Use at least 8 characters for your password.')
     setBusy(true)
     try {
@@ -127,6 +130,7 @@ export default function Login() {
                 </label>
               </div>
             )}
+            {mode === 'signup' && <UsernameField value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))} onStatus={setNameFree} />}
             <label>
               <span className="sr-only">Email</span>
               <input type="email" value={form.email} onChange={set('email')} placeholder="Email" autoComplete="email" inputMode="email" required />
@@ -160,7 +164,7 @@ export default function Login() {
                 </button>
               </div>
             )}
-            <button type="submit" className="login-cta" disabled={busy || !form.email}>
+            <button type="submit" className="login-cta" disabled={busy || !form.email || (mode === 'signup' && !nameFree)}>
               {busy ? 'One moment…' : mode === 'signup' ? 'Create account' : mode === 'signin' ? 'Sign in' : 'Send reset link'}
             </button>
             {mode === 'signin' && (
@@ -237,6 +241,50 @@ export function SetPassword({ onDone }) {
           )}
           <button type="submit" className="login-cta" disabled={busy}>
             {busy ? 'Saving…' : 'Save password'}
+          </button>
+        </form>
+      </div>
+    </main>
+  )
+}
+
+// Shown to anyone signed in without a username (Google sign-ups and older accounts) until they pick one.
+export function PickUsername({ onDone }) {
+  const [name, setName] = useState('')
+  const [free, setFree] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(e) {
+    e.preventDefault()
+    if (!free) return
+    setBusy(true)
+    setError('')
+    try {
+      await acct.setMyUsername(name)
+      await onDone()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <main className="login login--plain">
+      <p className="login-brand">
+        <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
+      </p>
+      <div className="login-body">
+        <h1 className="login-title">Pick a username</h1>
+        <p className="login-lede">Everyone on TripPlanner now has one. It’s how friends will find you and add you to trips.</p>
+        <form className="login-form" onSubmit={submit} noValidate>
+          <UsernameField value={name} onChange={setName} onStatus={setFree} />
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" className="login-cta" disabled={busy || !free}>
+            {busy ? 'Saving…' : 'Continue'}
           </button>
         </form>
       </div>

@@ -121,10 +121,27 @@ test('sign-up rules: no throwaway emails, real first and last names', async () =
   await assert.rejects(add('77777777-7777-7777-7777-777777777772', 'b@example.com', { first_name: 'Sam' }), /First and last/)
   await assert.rejects(add('77777777-7777-7777-7777-777777777773', 'c@example.com', { first_name: 'Sam!', last_name: 'Lee' }), /First and last/)
   await assert.rejects(add('77777777-7777-7777-7777-777777777774', 'd@example.com', { first_name: "O'Neil", last_name: 'Lee' }), /First and last/)
-  await add('77777777-7777-7777-7777-777777777775', 'e@example.com', { first_name: ' Mary-Jane ', last_name: 'Núñez' })
+  await assert.rejects(add('77777777-7777-7777-7777-777777777776', 'f@example.com', { first_name: 'Mary', last_name: 'Lee' }), /Username/)
+  await add('77777777-7777-7777-7777-777777777775', 'e@example.com', { first_name: ' Mary-Jane ', last_name: 'Núñez', username: 'mary.jane_1' })
+  assert.equal((await db.query(`select username from profiles where email = 'e@example.com'`)).rows[0].username, 'mary.jane_1')
+  const avail = async (u) => (await db.query('select username_available($1) ok', [u])).rows[0].ok
+  assert.equal(await avail('MARY.JANE_1'), false)
+  assert.equal(await avail('ab'), false)
+  assert.equal(await avail('a-b-c'), false)
+  assert.equal(await avail('free_name'), true)
+  await assert.rejects(add('77777777-7777-7777-7777-777777777777', 'g@example.com', { first_name: 'Mo', last_name: 'Lee', username: 'Mary.Jane_1' }), /Username/)
   const r = (await db.query(`select raw_user_meta_data m from auth.users where email = 'e@example.com'`)).rows[0].m
   assert.equal(r.full_name, 'Mary-Jane Núñez')
   await db.query(`delete from auth.users where email = 'e@example.com'`)
+})
+
+test('usernames: pick once, unique, format checked', async () => {
+  assert.equal((await as('abeer', `select set_my_username('abeer.l') v`))[0].v, 'abeer.l')
+  await assert.rejects(as('mohib', `select set_my_username('ABEER.L')`), /taken/)
+  await assert.rejects(as('mohib', `select set_my_username('mo!')`), /3 to 30/)
+  assert.equal((await as('mohib', `select set_my_username('mohib_m') v`))[0].v, 'mohib_m')
+  assert.deepEqual((await as('abeer', 'select username from profiles')).map((r) => r.username), ['abeer.l'])
+  await denied(as('abeer', `update profiles set username = 'x_y_z'`))
 })
 
 test('profiles: one per account, unique email, own row only', async () => {

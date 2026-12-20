@@ -73,6 +73,8 @@ export function AuthProvider({ children }) {
     memberOf: (tripId) => info.mine[tripId],
     refresh,
     profile,
+    // Signed in without a username (Google sign-ups, older accounts): must pick one first.
+    needsUsername: !!user && info.status === 'ready' && !!profile && !profile.username,
     // Signed in but hasn't picked a home country and countries yet.
     needsOnboarding: !!user && info.status === 'ready' && profile !== undefined && !profile?.onboarded_at,
     reloadProfile: async () => setProfile(await loadProfile()),

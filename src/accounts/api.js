@@ -18,7 +18,8 @@ function friendly(error) {
   if (/email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox for the link we sent.'
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.'
   if (/should be different/i.test(m)) return 'Choose a password you haven’t used here before.'
-  if (/database error saving new user/i.test(m)) return 'We couldn’t create that account. Use a permanent email and a first and last name with letters only.'
+  if (/database error saving new user/i.test(m)) return 'We couldn’t create that account. Check your username is free, your email is permanent, and your name uses letters only.'
+  if (/username is taken/i.test(m)) return 'That username is already taken. Try another.'
   if (/expired|invalid.*(otp|token)/i.test(m)) return 'This link has expired or was already used. Ask for a new one.'
   return m
 }
@@ -28,7 +29,11 @@ const NAME = /^\p{L}+(?:[ -]\p{L}+)*$/u
 export const cleanName = (s = '') => s.trim().replace(/\s+/g, ' ')
 export const validName = (s) => NAME.test(cleanName(s)) && cleanName(s).length <= 40
 
-export async function signUp({ first, last, email, password }) {
+export const USERNAME = /^[A-Za-z0-9._]{3,30}$/
+export const usernameAvailable = async (u) => check(await supabase.rpc('username_available', { p_username: u.trim() }))
+export const setMyUsername = async (u) => check(await supabase.rpc('set_my_username', { p_username: u.trim() }))
+
+export async function signUp({ first, last, username, email, password }) {
   const f = cleanName(first)
   const l = cleanName(last)
   // Ask the server first, so a throwaway address gets a clear message.
@@ -38,7 +43,7 @@ export async function signUp({ first, last, email, password }) {
     await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { first_name: f, last_name: l, full_name: `${f} ${l}` }, emailRedirectTo: redirect() },
+      options: { data: { first_name: f, last_name: l, full_name: `${f} ${l}`, username: username.trim() }, emailRedirectTo: redirect() },
     }),
   )
   // With email confirmation on, an address that already has an account comes back
@@ -72,7 +77,7 @@ export async function loadProfile() {
   const { data: u } = await supabase.auth.getUser()
   if (!u.user) return null
   const [profile, visited] = await Promise.all([
-    supabase.from('profiles').select('display_name, home_country, show_on_leaderboard, onboarded_at').eq('id', u.user.id).maybeSingle(),
+    supabase.from('profiles').select('username, display_name, home_country, show_on_leaderboard, onboarded_at').eq('id', u.user.id).maybeSingle(),
     supabase.from('visited').select('country').eq('user_id', u.user.id),
   ])
   return { ...(check(profile) || {}), countries: check(visited).map((r) => r.country) }

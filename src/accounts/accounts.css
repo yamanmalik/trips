@@ -224,3 +224,13 @@
 .lb-row--me { border-color: var(--accent); }
 .login-exists { display: flex; justify-content: center; gap: 18px; margin-top: -4px; }
 .login-names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Username field */
+.username-field { display: grid; gap: 6px; }
+.username-box { display: flex; align-items: center; gap: 2px; padding-left: 14px; border-radius: 14px; background: var(--card); border: 1px solid #2c3242; }
+.username-box > span { color: var(--muted); font-weight: 600; }
+.login-form .username-box input { border: 0; background: transparent; padding-left: 4px; }
+.username-field--free .username-box { border-color: #4caf7a; }
+.username-field--taken .username-box, .username-field--bad .username-box { border-color: #ff8a80; }
+.username-msg { font-size: 12px; color: var(--muted); padding-left: 4px; }
+.username-field--free .username-msg { color: #7fd6a2; }
+.username-field--taken .username-msg, .username-field--bad .username-msg { color: #ff8a80; }

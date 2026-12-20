@@ -6,7 +6,7 @@ import Privacy from './pages/Privacy.jsx'
 import Locked from './pages/Locked.jsx'
 import Leaderboard from './pages/Leaderboard.jsx'
 import Onboarding from './pages/Onboarding.jsx'
-import { SetPassword } from './pages/Login.jsx'
+import { SetPassword, PickUsername } from './pages/Login.jsx'
 import { verifyFromUrl } from './accounts/api.js'
 import { AuthProvider, useAuth } from './auth.jsx'
 import { finishSignIn } from './expenses/api.js'
@@ -52,6 +52,7 @@ function Routes({ linkError }) {
   if (route.id === 'privacy') page = <Privacy />
   else if (route.id === 'leaderboard') page = <Leaderboard />
   else if (auth.recovery && auth.user) page = <SetPassword onDone={() => auth.setRecovery(false)} />
+  else if (auth.needsUsername) page = <PickUsername onDone={auth.reloadProfile} />
   else if (auth.needsOnboarding) page = <Onboarding />
   else if (route.id === 'countries' && auth.user && auth.status === 'ready') page = <Onboarding edit />
   else if (!trip) page = <Home />
@@ -67,7 +68,7 @@ function Routes({ linkError }) {
   else page = <TripPage trip={trip} />
 
   return (
-    <div className="page-fade" key={auth.needsOnboarding ? 'onboarding' : route.key || 'home'}>
+    <div className="page-fade" key={auth.needsUsername ? 'username' : auth.needsOnboarding ? 'onboarding' : route.key || 'home'}>
       {linkError && (
         <p className="link-error" role="alert">
           {linkError}
