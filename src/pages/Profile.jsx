@@ -7,6 +7,7 @@ import { leaderboard, saveOnboarding, changeEmail, cleanName } from '../accounts
 import { signOut } from '../expenses/api.js'
 import { countries, countryName, flag, searchCountries } from '../data/countries.js'
 import RankTile from '../components/RankTile.jsx'
+import TravelMap from '../components/TravelMap.jsx'
 import UsernameField from '../components/UsernameField.jsx'
 import { DeleteAccount } from '../components/SignIn.jsx'
 import * as acct from '../accounts/api.js'
@@ -176,6 +177,8 @@ export default function Profile() {
         ) : (
           <p className="prof-empty">When you’re added to a trip, the people on it show up here.</p>
         )}
+
+        {auth.user && <TravelMap visited={visited} home={p.home_country} />}
         {!auth.user && <p className="prof-empty">Sign in to see your profile.</p>}
       </div>
     </main>
