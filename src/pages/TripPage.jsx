@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { asset, money, peopleFor, splitWhen, tripStatus } from '../lib.js'
 import { Avatar, AvatarStack } from '../components/Avatar.jsx'
+import { useTripUsernames, ProfileLink } from '../components/ProfileLink.jsx'
 import Ticket from '../components/Ticket.jsx'
 import MapsButton from '../components/MapsButton.jsx'
 import TripMap from '../components/TripMap.jsx'
@@ -12,6 +13,7 @@ import CreatedBy from '../components/Creator.jsx'
 
 export default function TripPage({ trip }) {
   const status = tripStatus(trip)
+  const handles = useTripUsernames(trip.id)
   return (
     <main className="trip">
       <header className="hero">
@@ -42,13 +44,13 @@ export default function TripPage({ trip }) {
             {trip.participants && (
               <Group label="Who's going">
                 {trip.participants.map((p) => (
-                  <div className="row" key={p.id}>
+                  <ProfileLink className="row" key={p.id} username={handles[p.id]}>
                     <Avatar person={p} size="lg" />
                     <span className="row-main">
                       {p.name} <Flag code={p.country} />
                     </span>
                     <span className="chip">{p.from}</span>
-                  </div>
+                  </ProfileLink>
                 ))}
               </Group>
             )}

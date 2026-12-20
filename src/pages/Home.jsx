@@ -8,6 +8,7 @@ import { AccountButton } from '../components/SignIn.jsx'
 import { leaderboard, myTripRequests, requestsForMyTrips } from '../accounts/api.js'
 import Login from './Login.jsx'
 import RankTile from '../components/RankTile.jsx'
+import TravelMap from '../components/TravelMap.jsx'
 
 const HOUR = 3600000
 
@@ -102,6 +103,8 @@ export default function Home() {
           </span>
           <span className="soon-pill">Coming soon</span>
         </div>
+
+        {auth.user && auth.profile && <TravelMap visited={p.countries || []} home={p.home_country} headClass="kicker kicker--muted" />}
 
         {others.length > 0 && (
           <>

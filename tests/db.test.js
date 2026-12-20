@@ -147,6 +147,14 @@ test('trip access: request, creator accepts, requester joins', async () => {
   await db.query(`delete from split_members where member_id like 'guest-%'`)
 })
 
+test('profile links: trip member usernames for signed-in users only', async () => {
+  await db.query(`update profiles set username = 'yaman.m' where id = $1`, [U.yaman.id])
+  await denied(as(null, `select * from trip_member_usernames('london')`))
+  const rows = await as('fake', `select * from trip_member_usernames('london')`)
+  assert.ok(rows.some((r) => r.username === 'yaman.m'))
+  assert.ok(rows.every((r) => Object.keys(r).sort().join() === 'member_id,username'))
+})
+
 test('sign-up rules: no throwaway emails, real first and last names', async () => {
   const add = (id, email, meta) => db.query(`insert into auth.users values ($1, $2, null, $3, '{"provider":"email"}')`, [id, email, meta])
   const ok = async (e) => (await db.query('select signup_email_ok($1) ok', [e])).rows[0].ok
@@ -207,6 +215,7 @@ test('onboarding and the public leaderboard', async () => {
   assert.deepEqual(rows.map((r) => [r.display_name, Number(r.countries)]), [['Abeer L.', 4], ['Mohib M.', 2]])
   assert.deepEqual([...rows[1].codes].sort(), ['FR', 'GB'])
   assert.ok(!('email' in rows[0]))
+  assert.ok('username' in rows[0])
   assert.equal((await as('mohib', 'select * from travel_leaderboard(10) where is_me')).length, 1)
   await denied(as(null, 'select * from profiles'))
   await denied(as(null, 'select * from visited'))

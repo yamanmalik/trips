@@ -97,6 +97,7 @@ export async function loadProfile() {
 export const saveOnboarding = async ({ name, home, countries, isPublic }) =>
   check(await supabase.rpc('save_onboarding', { p_name: name, p_home: home, p_countries: countries, p_public: isPublic }))
 
+export const tripMemberUsernames = async (trip) => check(await supabase.rpc('trip_member_usernames', { p_trip: trip }))
 export const leaderboard = async (limit = 100) => check(await supabase.rpc('travel_leaderboard', { p_limit: limit }))
 
 export const deleteMyAccount = async () => {

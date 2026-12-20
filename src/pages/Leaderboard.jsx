@@ -34,6 +34,7 @@ export default function Leaderboard() {
           const shown = codes.slice(0, 7)
           return (
             <li key={`${r.display_name}-${i}`} className={`lb-row${tier}${r.is_me ? ' lb-row--me' : ''}`} style={{ '--i': i }}>
+              <a className="lb-link" href={r.is_me ? '#/profile' : r.username ? `#/u/${encodeURIComponent(r.username)}` : undefined} aria-label={`${r.display_name}'s profile`}>
               <span className="lb-num" aria-label={`Rank ${r.rank}`}>
                 {r.rank}
               </span>
@@ -53,6 +54,7 @@ export default function Leaderboard() {
                 <strong>{r.countries}</strong>
                 <span>countries</span>
               </span>
+              </a>
             </li>
           )
         })}

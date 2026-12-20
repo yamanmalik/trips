@@ -6,7 +6,7 @@ const TOTAL = { Africa: 54, Asia: 48, Europe: 44, 'North America': 23, 'South Am
 const WORLD = 195
 const contOf = Object.fromEntries(countries.map(([c, , k]) => [c, k]))
 
-export default function TravelMap({ visited = [], home }) {
+export default function TravelMap({ visited = [], home, headClass = 'prof-sec' }) {
   const [map, setMap] = useState(null)
   useEffect(() => {
     import('../data/worldMap.js').then(setMap)
@@ -24,7 +24,7 @@ export default function TravelMap({ visited = [], home }) {
 
   return (
     <>
-      <p className="prof-sec">Your travel map</p>
+      <p className={headClass}>Your travel map</p>
       <div className="wmap">
         <div className="wmap-map">
           {map ? (

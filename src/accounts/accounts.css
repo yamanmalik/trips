@@ -321,3 +321,10 @@ a.other { color: inherit; text-decoration: none; }
 .wmap-top b { display: block; font: 700 18px/1.2 var(--display); }
 .wmap-top-n { text-align: right; color: var(--muted); }
 .wmap-top-n small { display: block; font-size: 13px; }
+
+/* Tap a person to open their profile */
+.lb-link { display: contents; color: inherit; text-decoration: none; }
+.lb-link[href] { cursor: pointer; }
+.lb-row:has(.lb-link[href]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+a.profile-link { color: inherit; text-decoration: none; cursor: pointer; }
+a.profile-link:active { opacity: 0.7; }

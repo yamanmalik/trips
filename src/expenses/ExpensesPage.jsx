@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Avatar } from '../components/Avatar.jsx'
+import { useTripUsernames, ProfileLink } from '../components/ProfileLink.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import * as api from './api.js'
 import { useAuth } from '../auth.jsx'
@@ -215,6 +216,7 @@ function Dashboard({ trip, data, admin, user, reload }) {
   const { group, members, expenses, me } = data
   const base = group.base_currency
   const rates = useRates(base)
+  const handles = useTripUsernames(trip.id)
   const [tab, setTab] = useState('expenses')
   const [sheet, setSheet] = useState(null) // { kind: 'expense'|'payment', item?, suggestion? }
   const [display, setDisplay] = useState(() => localStorage.getItem('xp:display') || base)
@@ -323,6 +325,7 @@ function Dashboard({ trip, data, admin, user, reload }) {
             me={me}
             name={name}
             show={show}
+            handles={handles}
             onRecord={(s) => setSheet({ kind: 'payment', suggestion: s })}
           />
         )}
@@ -424,7 +427,7 @@ function ExpenseRow({ e, me, name, onOpen }) {
   )
 }
 
-function Balances({ members, balances, settle, me, name, show, onRecord }) {
+function Balances({ members, balances, settle, me, name, show, onRecord, handles = {} }) {
   return (
     <>
       <section className="group-wrap">
@@ -433,14 +436,14 @@ function Balances({ members, balances, settle, me, name, show, onRecord }) {
           {members.map((m) => {
             const v = balances[m.member_id] || 0
             return (
-              <div className="row" key={m.member_id}>
+              <ProfileLink className="row" key={m.member_id} username={handles[m.member_id]}>
                 <Avatar person={person(m)} size="lg" />
                 <span className="row-main xp-row-main">
                   <strong>{m.member_id === me.member_id ? `${first(m.name)} (you)` : m.name}</strong>
                   <span className="row-sub">{m.user_id ? (v > 0 ? 'gets back' : v < 0 ? 'owes' : 'settled up') : 'hasn’t joined yet'}</span>
                 </span>
                 <span className={`xp-amt ${v > 0 ? 'is-pos' : v < 0 ? 'is-neg' : ''}`}>{v ? show(Math.abs(v)) : '—'}</span>
-              </div>
+              </ProfileLink>
             )
           })}
         </div>
