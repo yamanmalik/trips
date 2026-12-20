@@ -61,15 +61,6 @@ export function SignInButton() {
 
 export function AccountButton() {
   const { user, profile } = useAuth()
-  const [open, setOpen] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e) => !ref.current?.contains(e.target) && setOpen(false)
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [open])
   if (!user) return null
   const meta = user.user_metadata || {}
   const name = profile?.display_name || meta.full_name || meta.name || user.email
@@ -80,45 +71,21 @@ export function AccountButton() {
     .join('')
     .toUpperCase()
   return (
-    <div className="acct-menu" ref={ref}>
-      <button type="button" className="acct" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account">
-        {meta.avatar_url ? (
-          <img src={meta.avatar_url} alt="" referrerPolicy="no-referrer" />
-        ) : (
-          <span className="av" style={{ background: '#5b6472' }}>
-            {initials}
-          </span>
-        )}
-        {name.split(' ')[0]}
-      </button>
-      {open && (
-        <div className="acct-pop">
-          <p>
-            Signed in as {name}
-            <br />
-            {user.email}
-          </p>
-          <a href="#/countries" onClick={() => setOpen(false)}>
-            Edit my countries
-          </a>
-          <a href="#/leaderboard" onClick={() => setOpen(false)}>
-            Leaderboard
-          </a>
-          <button type="button" onClick={() => signOut().then(() => (window.location.hash = '#/'))}>
-            Sign out
-          </button>
-          <button type="button" className="acct-danger" onClick={() => setConfirm(true)}>
-            Delete account
-          </button>
-        </div>
+    <a className="acct" href="#/profile" aria-label="Your profile">
+      {meta.avatar_url ? (
+        <img src={meta.avatar_url} alt="" referrerPolicy="no-referrer" />
+      ) : (
+        <span className="av" style={{ background: '#5b6472' }}>
+          {initials}
+        </span>
       )}
-      {confirm && <DeleteAccount onClose={() => setConfirm(false)} />}
-    </div>
+      {name.split(' ')[0]}
+    </a>
   )
 }
 
 // Asks to type DELETE first, since this can't be undone.
-function DeleteAccount({ onClose }) {
+export function DeleteAccount({ onClose }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

@@ -56,6 +56,8 @@ export async function signUp({ first, last, username, email, password }) {
   return data
 }
 
+export const changeEmail = async (email) => check(await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: redirect() }))
+
 export const signIn = async ({ email, password }) => check(await supabase.auth.signInWithPassword({ email: email.trim(), password }))
 
 export const sendReset = async (email) => check(await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirect() }))
