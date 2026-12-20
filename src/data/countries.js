@@ -259,3 +259,22 @@ export const countryName = Object.fromEntries(countries.map(([c, n]) => [c, n]))
 // Emoji flag from a two-letter code (regional indicator letters).
 export const flag = (code = '') =>
   code.length === 2 ? String.fromCodePoint(...[...code.toUpperCase()].map((ch) => 127397 + ch.charCodeAt(0))) : ''
+
+// Search ignores accents and punctuation ("turkiye" finds Türkiye) and knows common other names.
+const ALIASES = {
+  TR: 'turkey turkiye', US: 'usa america united states of america', GB: 'uk england scotland wales britain great britain',
+  AE: 'uae dubai emirates', KR: 'korea', KP: 'korea dprk', RU: 'russia', CZ: 'czech republic', CI: 'ivory coast',
+  CV: 'cape verde', MM: 'burma', SZ: 'swaziland', MK: 'macedonia', NL: 'holland', CD: 'drc congo kinshasa',
+  CG: 'congo brazzaville', VA: 'vatican', PS: 'palestine', BN: 'brunei', FM: 'micronesia', TW: 'taiwan',
+  HK: 'hong kong', MO: 'macau macao', LA: 'lao', VN: 'viet nam', SA: 'ksa', BA: 'bosnia', TT: 'trinidad tobago',
+}
+export const fold = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const index = countries.map(([c, n]) => ({ c, words: ` ${fold(n)} ${ALIASES[c] || ''} ` }))
+export function searchCountries(q) {
+  const s = fold(q)
+  if (!s) return []
+  const hits = index.filter((x) => x.words.includes(s) || x.c.toLowerCase() === s)
+  // names that start with the search first
+  hits.sort((a, b) => (b.words.includes(` ${s}`) ? 1 : 0) - (a.words.includes(` ${s}`) ? 1 : 0))
+  return hits.map((x) => countries.find((r) => r[0] === x.c))
+}

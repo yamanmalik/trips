@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { asset } from '../lib.js'
-import { countries, CONTINENTS, countryName, flag } from '../data/countries.js'
+import { countries, CONTINENTS, countryName, flag, searchCountries } from '../data/countries.js'
 import { useAuth } from '../auth.jsx'
 import { saveOnboarding } from '../accounts/api.js'
 
@@ -130,10 +130,10 @@ function Welcome({ first, onGo }) {
 function HomeStep({ name, setName, home, setHome }) {
   const [q, setQ] = useState('')
   const list = useMemo(() => {
-    const s = q.trim().toLowerCase()
+    const s = q.trim()
     const top = ['US', 'CA', 'GB', 'PK']
     if (!s) return [...top.map((c) => countries.find((x) => x[0] === c)), ...(home && !top.includes(home) ? [countries.find((x) => x[0] === home)] : [])]
-    return countries.filter(([c, n]) => n.toLowerCase().includes(s) || c.toLowerCase() === s).slice(0, 8)
+    return searchCountries(s).slice(0, 8)
   }, [q, home])
   return (
     <section className="onb-step">
@@ -172,8 +172,20 @@ export function WorldStep({ picked, toggle, home }) {
   const count = picked.size
   const R = 36
   const C = 2 * Math.PI * R
-  const s = q.trim().toLowerCase()
-  const rows = s ? countries.filter(([c, n]) => n.toLowerCase().includes(s) || c.toLowerCase() === s) : countries.filter((c) => c[2] === tab)
+  const s = q.trim()
+  const rows = s ? searchCountries(s) : countries.filter((c) => c[2] === tab)
+  const input = useRef(null)
+  // Ticking a row from search results keeps the keyboard up and selects the text, so the next country can be typed straight away.
+  const keep = (e) => {
+    if (s) e.preventDefault()
+  }
+  const pick = (c) => {
+    toggle(c)
+    if (s && input.current) {
+      input.current.focus()
+      input.current.select()
+    }
+  }
   return (
     <section className="onb-step onb-step--fill">
       <h1>Your world so far</h1>
@@ -208,7 +220,7 @@ export function WorldStep({ picked, toggle, home }) {
       </div>
       <label className="onb-search">
         <span className="sr-only">Search countries</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 249 countries" />
+        <input ref={input} type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 249 countries" />
       </label>
       {!s && (
         <div className="world-tabs" role="tablist" aria-label="Continents">
@@ -221,7 +233,7 @@ export function WorldStep({ picked, toggle, home }) {
       )}
       <div className="onb-list onb-list--scroll">
         {rows.map(([c, n]) => (
-          <button key={c} type="button" role="checkbox" aria-checked={picked.has(c)} className="onb-row" onClick={() => toggle(c)}>
+          <button key={c} type="button" role="checkbox" aria-checked={picked.has(c)} className="onb-row" onMouseDown={keep} onClick={() => pick(c)}>
             <span className="onb-flag">{flag(c)}</span>
             <span className="onb-name">{n}</span>
             <span className={`onb-box${picked.has(c) ? ' on' : ''}`} aria-hidden="true">
