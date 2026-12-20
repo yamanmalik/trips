@@ -11,6 +11,51 @@ import UsernameField from '../components/UsernameField.jsx'
 import { DeleteAccount } from '../components/SignIn.jsx'
 import * as acct from '../accounts/api.js'
 
+function Requests() {
+  const auth = useAuth()
+  const [rows, setRows] = useState([])
+  const [busy, setBusy] = useState(null)
+  useEffect(() => {
+    acct.requestsForMyTrips().then(setRows).catch(() => {})
+  }, [])
+  if (!rows.length) return null
+  async function answer(r, ok) {
+    setBusy(r.id)
+    try {
+      await acct.respondTripRequest(r.id, ok)
+      setRows((x) => x.filter((y) => y.id !== r.id))
+      auth.refresh()
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <>
+      <p className="prof-sec">Requests to join</p>
+      <div className="prof-list">
+        {rows.map((r) => (
+          <div key={r.id} className="req-row">
+            <span>
+              <b>
+                {r.display_name} {flag(r.home_country)}
+              </b>
+              <small>
+                {r.username ? `@${r.username} · ` : ''}wants to join {trips.find((t) => t.id === r.trip_id)?.title || r.trip_id}
+              </small>
+            </span>
+            <button type="button" className="req-no" disabled={busy === r.id} onClick={() => answer(r, false)}>
+              Decline
+            </button>
+            <button type="button" className="req-yes" disabled={busy === r.id} onClick={() => answer(r, true)}>
+              Accept
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 const WORLD = 195
 const initialsOf = (name = '') =>
   name
@@ -91,6 +136,8 @@ export default function Profile() {
             </p>
           </div>
         </div>
+
+        <Requests />
 
         <RankTile board={board} profile={p} href="#/leaderboard" />
 

@@ -11,14 +11,11 @@ alter table public.profiles add constraint profiles_username_format
   check (username is null or username ~ '^[A-Za-z0-9._]{3,30}$');
 create unique index if not exists profiles_username_unique on public.profiles (lower(username));
 
--- Taken = used by a profile, or asked for by an email sign-up that is still waiting to be created.
+-- Taken = on a profile. (Not user metadata: anyone can edit their own metadata.)
 create or replace function public.username_available(p_username text)
 returns boolean language sql stable security definer set search_path = '' as $$
   select coalesce(p_username, '') ~ '^[A-Za-z0-9._]{3,30}$'
      and not exists (select 1 from public.profiles p where lower(p.username) = lower(p_username))
-     and not exists (select 1 from auth.users u
-                      where lower(u.raw_user_meta_data ->> 'username') = lower(p_username)
-                        and not exists (select 1 from public.profiles p where p.id = u.id and p.username is not null))
 $$;
 revoke execute on function public.username_available(text) from public;
 grant execute on function public.username_available(text) to anon, authenticated;
@@ -31,8 +28,7 @@ begin
   if v !~ '^[A-Za-z0-9._]{3,30}$' then
     raise exception 'Usernames are 3 to 30 letters, numbers, dots or underscores' using errcode = 'check_violation';
   end if;
-  if exists (select 1 from public.profiles where lower(username) = lower(v) and id <> auth.uid())
-     or exists (select 1 from auth.users where id <> auth.uid() and lower(raw_user_meta_data ->> 'username') = lower(v)) then
+  if exists (select 1 from public.profiles where lower(username) = lower(v) and id <> auth.uid()) then
     raise exception 'That username is taken' using errcode = 'unique_violation';
   end if;
   update public.profiles set username = v where id = auth.uid();

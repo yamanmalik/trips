@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { asset } from '../lib.js'
 import { SignInButton } from '../components/SignIn.jsx'
 import * as acct from '../accounts/api.js'
+import { useAuth } from '../auth.jsx'
 import UsernameField from '../components/UsernameField.jsx'
 
 const TICKER = ['Beijing', 'Shanghai', 'Zhangjiajie', 'Chongqing', 'Hong Kong', 'London', 'Monaco', 'Nice', 'New York']
@@ -28,7 +29,7 @@ export default function Login() {
     setError('')
     setExists(false)
     if (mode === 'signup' && (!acct.validName(form.first) || !acct.validName(form.last)))
-      return setError('Add your first and last name, using letters only. Dashes are fine (Mary-Jane).')
+      return setError('Add your first and last name. Letters, spaces, dashes and dots are fine (Mary-Jane, St. John).')
     if (mode === 'signup' && !nameFree) return setError('Pick a username that isn’t taken.')
     if (mode !== 'forgot' && mode !== 'signin' && form.password.length < 8) return setError('Use at least 8 characters for your password.')
     setBusy(true)
@@ -248,19 +249,27 @@ export function SetPassword({ onDone }) {
   )
 }
 
-// Shown to anyone signed in without a username (Google sign-ups and older accounts) until they pick one.
+// Shown to anyone signed in without a username (Google sign-ups, older accounts) until they
+// confirm their first and last name and pick a username.
 export function PickUsername({ onDone }) {
-  const [name, setName] = useState('')
+  const { user, profile } = useAuth()
+  const meta = user?.user_metadata || {}
+  const full = (meta.full_name || meta.name || profile?.display_name || '').trim().split(/\s+/)
+  const [first, setFirst] = useState(meta.first_name || full[0] || '')
+  const [last, setLast] = useState(meta.last_name || full.slice(1).join(' ') || '')
+  const [name, setName] = useState(meta.username || '')
   const [free, setFree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(e) {
     e.preventDefault()
-    if (!free) return
-    setBusy(true)
     setError('')
+    if (!acct.validName(first) || !acct.validName(last))
+      return setError('Add your first and last name. Letters, spaces, dashes and dots are fine (Mary-Jane, St. John).')
+    if (!free) return setError('Pick a username that isn’t taken.')
+    setBusy(true)
     try {
-      await acct.setMyUsername(name)
+      await acct.setMyDetails(first, last, name)
       await onDone()
     } catch (err) {
       setError(err.message)
@@ -274,9 +283,19 @@ export function PickUsername({ onDone }) {
         <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
       </p>
       <div className="login-body">
-        <h1 className="login-title">Pick a username</h1>
-        <p className="login-lede">Everyone on TripPlanner now has one. It’s how friends will find you and add you to trips.</p>
+        <h1 className="login-title">Confirm your details</h1>
+        <p className="login-lede">Check your name is right and pick a username. It’s how friends will find you and add you to trips.</p>
         <form className="login-form" onSubmit={submit} noValidate>
+          <div className="login-names">
+            <label>
+              <span className="sr-only">First name</span>
+              <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" autoComplete="given-name" maxLength={40} />
+            </label>
+            <label>
+              <span className="sr-only">Last name</span>
+              <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="family-name" maxLength={40} />
+            </label>
+          </div>
           <UsernameField value={name} onChange={setName} onStatus={setFree} />
           {error && (
             <p className="login-error" role="alert">

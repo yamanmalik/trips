@@ -8,6 +8,7 @@ import Leaderboard from './pages/Leaderboard.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import { SetPassword, PickUsername } from './pages/Login.jsx'
 import Profile, { Settings, Account } from './pages/Profile.jsx'
+import UserProfile from './pages/UserProfile.jsx'
 import { verifyFromUrl } from './accounts/api.js'
 import { AuthProvider, useAuth } from './auth.jsx'
 import { finishSignIn } from './expenses/api.js'
@@ -57,6 +58,7 @@ function Routes({ linkError }) {
   else if (auth.needsOnboarding) page = <Onboarding />
   else if (route.id === 'countries' && auth.user && auth.status === 'ready') page = <Onboarding edit />
   else if (route.id === 'profile' && auth.user) page = <Profile />
+  else if (route.id === 'u' && route.view && auth.user) page = <UserProfile username={decodeURIComponent(route.view)} />
   else if (route.id === 'settings' && auth.user) page = <Settings />
   else if (route.id === 'account' && auth.user && auth.profile) page = <Account />
   else if (route.id === 'password' && auth.user) page = <SetPassword onDone={() => (window.location.hash = '#/settings')} />

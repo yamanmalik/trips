@@ -8,6 +8,7 @@ import Flag from '../components/Flag.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import CostProjection from '../components/CostProjection.jsx'
 import DayTrip from '../components/DayTrip.jsx'
+import CreatedBy from '../components/Creator.jsx'
 
 export default function TripPage({ trip }) {
   const status = tripStatus(trip)
@@ -34,6 +35,7 @@ export default function TripPage({ trip }) {
               {trip.title} {trip.year}
             </h1>
             <Ticket trip={trip} />
+            <CreatedBy tripId={trip.id} />
             <p className="lede">{trip.summary}</p>
             <MapsButton url={trip.mapsUrl} label="Open Google Maps list" />
 

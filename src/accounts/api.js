@@ -24,13 +24,22 @@ function friendly(error) {
   return m
 }
 
-// Names: letters only, with single spaces or dashes between them (Mary-Jane). Same rule as the database.
-const NAME = /^\p{L}+(?:[ -]\p{L}+)*$/u
+// Names: letters plus spaces, dashes and dots (Mary-Jane, St. John, M.). Same rule as the database.
+const NAME = /^\p{L}[\p{L} .-]*$/u
+const NAME_BAD = /  |--|\.\.|[ -]$/
 export const cleanName = (s = '') => s.trim().replace(/\s+/g, ' ')
-export const validName = (s) => NAME.test(cleanName(s)) && cleanName(s).length <= 40
+export const validName = (s) => NAME.test(cleanName(s)) && !NAME_BAD.test(cleanName(s)) && cleanName(s).length <= 40
 
 export const USERNAME = /^[A-Za-z0-9._]{3,30}$/
 export const usernameAvailable = async (u) => check(await supabase.rpc('username_available', { p_username: u.trim() }))
+export const setMyDetails = async (first, last, u) =>
+  check(await supabase.rpc('set_my_details', { p_first: cleanName(first), p_last: cleanName(last), p_username: u.trim() }))
+export const tripCreators = async () => check(await supabase.rpc('trip_creators_list'))
+export const publicProfile = async (u) => (check(await supabase.rpc('public_profile', { p_username: u })) || [])[0] || null
+export const requestTripAccess = async (trip) => check(await supabase.rpc('request_trip_access', { p_trip: trip }))
+export const myTripRequests = async () => check(await supabase.rpc('my_trip_requests'))
+export const requestsForMyTrips = async () => check(await supabase.rpc('requests_for_my_trips'))
+export const respondTripRequest = async (id, accept) => check(await supabase.rpc('respond_trip_request', { p_id: id, p_accept: accept }))
 export const setMyUsername = async (u) => check(await supabase.rpc('set_my_username', { p_username: u.trim() }))
 
 export async function signUp({ first, last, username, email, password }) {

@@ -5,7 +5,7 @@ import { AvatarStack } from '../components/Avatar.jsx'
 import { Chevron, Globe } from '../components/Icons.jsx'
 import { useAuth } from '../auth.jsx'
 import { AccountButton } from '../components/SignIn.jsx'
-import { leaderboard } from '../accounts/api.js'
+import { leaderboard, myTripRequests, requestsForMyTrips } from '../accounts/api.js'
 import Login from './Login.jsx'
 import RankTile from '../components/RankTile.jsx'
 
@@ -20,9 +20,15 @@ function countdown(trip, now = Date.now()) {
 export default function Home() {
   const auth = useAuth()
   const [board, setBoard] = useState(null)
+  const [requested, setRequested] = useState({})
+  const [inbox, setInbox] = useState([])
   useEffect(() => {
     if (auth.status !== 'ready') return
     leaderboard(100).then(setBoard).catch(() => setBoard([]))
+    myTripRequests()
+      .then((rows) => setRequested(Object.fromEntries(rows.map((r) => [r.trip_id, r.status]))))
+      .catch(() => {})
+    requestsForMyTrips().then(setInbox).catch(() => {})
   }, [auth.status])
 
   if (auth.status === 'signedOut') return <Login />
@@ -60,6 +66,12 @@ export default function Home() {
       <div className="home2-body">
         {auth.status === 'error' && <p className="notice">Couldn’t load your trips: {auth.error}</p>}
 
+        {inbox.length > 0 && (
+          <a className="inbox-banner" href="#/profile">
+            <b>{inbox.length === 1 ? `${inbox[0].display_name.split(' ')[0]} wants to join ${trips.find((t) => t.id === inbox[0].trip_id)?.title || 'a trip'}` : `${inbox.length} people want to join your trips`}</b>
+            <span>Review ›</span>
+          </a>
+        )}
         <RankTile board={board} profile={p} href="#/leaderboard" />
 
         {later.length > 0 && (
@@ -96,13 +108,13 @@ export default function Home() {
             <p className="kicker kicker--muted">{next ? 'Other trips' : 'Your crew is heading to'}</p>
             <div className="others">
               {others.map((t) => (
-                <div key={t.id} className="other" aria-disabled="true">
+                <a key={t.id} className="other" href={`#/${t.id}`}>
                   <img src={asset(t.image)} alt="" loading="lazy" />
                   <span>
                     <strong>{t.title}</strong>
-                    <span>{ready ? 'You’re not part of this trip' : '…'}</span>
+                    <span>{ready ? (requested[t.id] === 'pending' ? 'Request sent' : 'Request access ›') : '…'}</span>
                   </span>
-                </div>
+                </a>
               ))}
             </div>
           </>

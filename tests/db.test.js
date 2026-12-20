@@ -98,6 +98,10 @@ test('expenses: members only, shares must add up', async () => {
   assert.deepEqual(await as('fake', 'delete from split_expenses returning id'), [])
   // Mohib isn't on the China trip, so he can't move an expense there or see it.
   await assert.rejects(as('mohib', 'select split_save_expense($1)', [exp({ id, trip_id: 'china' })]))
+  // No direct writes that skip the add-up check.
+  await denied(as('abeer', `update split_expenses set amount_minor = 1`))
+  await denied(as('abeer', `insert into split_expenses(trip_id,description,currency,amount_minor,fx_rate,paid_by) values ('london','x','GBP',1,1,'abeer')`))
+  await denied(as('abeer', `insert into split_shares(expense_id,trip_id,member_id,amount_minor) values ($1,'london','abeer',5)`, [id]))
   assert.equal((await as('mohib', 'delete from split_expenses returning id')).length, 1)
 })
 
@@ -108,7 +112,39 @@ test('email sign-ups join by first name once confirmed', async () => {
   assert.deepEqual(await as('shehryar', 'select * from split_link_me()'), [])
   await db.query('update auth.users set email_confirmed_at = now() where id = $1', [sh.id])
   assert.deepEqual((await as('shehryar', 'select * from split_link_me()')).map((r) => r.split_link_me), ['china'])
+  // Renaming the account later doesn't change which name is matched.
+  const ab = { id: '77777777-7777-7777-7777-777777777777', email: 'ab@example.com' }
+  U.ab = ab
+  await db.query(`insert into auth.users values ($1, $2, now(), '{"full_name":"Nobody"}')`, [ab.id, ab.email])
+  await db.query(`update auth.users set raw_user_meta_data = '{"full_name":"Shehryar"}' where id = $1`, [ab.id])
+  await db.exec(`update split_members set user_id = null, linked_via = null where member_id = 'shehryar'`)
+  assert.deepEqual(await as('ab', 'select * from split_link_me()'), [])
+  // A slot the owner reserved for an email can't be taken by name.
+  await db.exec(`update split_members set email = 'real@example.com' where member_id = 'shehryar'`)
+  assert.deepEqual(await as('shehryar', 'select * from split_link_me()'), [])
+  await db.exec(`delete from auth.users where id = '${ab.id}'`)
+  delete U.ab
   delete U.shehryar
+})
+
+test('trip access: request, creator accepts, requester joins', async () => {
+  await db.query(`insert into trip_creators values ('london', $1)`, [U.yaman.id])
+  await db.query(`update profiles set display_name = 'Yaman M.', username = 'yaman.m' where id = $1`, [U.yaman.id])
+  assert.deepEqual(await as(null, 'select trip_id, username from trip_creators_list()'), [{ trip_id: 'london', username: 'yaman.m' }])
+  await denied(as(null, `select request_trip_access('london')`))
+  assert.equal((await as('mohib', `select request_trip_access('london') s`))[0].s, 'member')
+  assert.equal((await as('fake', `select request_trip_access('london') s`))[0].s, 'pending')
+  assert.equal((await as('fake', `select request_trip_access('london') s`))[0].s, 'pending')
+  assert.deepEqual(await as('abeer', 'select * from requests_for_my_trips()'), [])
+  const [req] = await as('yaman', 'select * from requests_for_my_trips()')
+  assert.equal(req.trip_id, 'london')
+  await denied(as('fake', 'select respond_trip_request($1, true)', [req.id]))
+  await denied(as('abeer', 'select respond_trip_request($1, true)', [req.id]))
+  assert.equal((await as('yaman', 'select respond_trip_request($1, true) s', [req.id]))[0].s, 'accepted')
+  assert.deepEqual((await as('fake', 'select trip_id from split_my_trips()')).map((r) => r.trip_id), ['london'])
+  assert.deepEqual(await as('fake', 'select * from my_trip_requests()'), [{ trip_id: 'london', status: 'accepted' }])
+  await denied(as('fake', 'select * from trip_access_requests'))
+  await db.query(`delete from split_members where member_id like 'guest-%'`)
 })
 
 test('sign-up rules: no throwaway emails, real first and last names', async () => {
@@ -121,6 +157,12 @@ test('sign-up rules: no throwaway emails, real first and last names', async () =
   await assert.rejects(add('77777777-7777-7777-7777-777777777772', 'b@example.com', { first_name: 'Sam' }), /First and last/)
   await assert.rejects(add('77777777-7777-7777-7777-777777777773', 'c@example.com', { first_name: 'Sam!', last_name: 'Lee' }), /First and last/)
   await assert.rejects(add('77777777-7777-7777-7777-777777777774', 'd@example.com', { first_name: "O'Neil", last_name: 'Lee' }), /First and last/)
+  const vn = async (n) => (await db.query('select valid_person_name($1) ok', [n])).rows[0].ok
+  assert.equal(await vn('M.'), true)
+  assert.equal(await vn('St. John'), true)
+  assert.equal(await vn('.Sam'), false)
+  assert.equal(await vn('Sam..'), false)
+  assert.equal(await vn('Sam_1'), false)
   await assert.rejects(add('77777777-7777-7777-7777-777777777776', 'f@example.com', { first_name: 'Mary', last_name: 'Lee' }), /Username/)
   await add('77777777-7777-7777-7777-777777777775', 'e@example.com', { first_name: ' Mary-Jane ', last_name: 'Núñez', username: 'mary.jane_1' })
   assert.equal((await db.query(`select username from profiles where email = 'e@example.com'`)).rows[0].username, 'mary.jane_1')
@@ -142,6 +184,8 @@ test('usernames: pick once, unique, format checked', async () => {
   assert.equal((await as('mohib', `select set_my_username('mohib_m') v`))[0].v, 'mohib_m')
   assert.deepEqual((await as('abeer', 'select username from profiles')).map((r) => r.username), ['abeer.l'])
   await denied(as('abeer', `update profiles set username = 'x_y_z'`))
+  await assert.rejects(as('abeer', `select set_my_details('Ab3er', 'L.', 'abeer.l')`), /letters, spaces/)
+  assert.equal((await as('abeer', `select set_my_details(' Abeer ', 'L.', 'abeer.l') v`))[0].v, 'Abeer L.')
 })
 
 test('profiles: one per account, unique email, own row only', async () => {
@@ -150,6 +194,8 @@ test('profiles: one per account, unique email, own row only', async () => {
   assert.deepEqual((await as('abeer', 'select email from profiles')).map((r) => r.email), ['abeer@example.com'])
   await denied(as('abeer', `update profiles set hidden = true`))
   await denied(as('abeer', `update profiles set email = 'x@example.com'`))
+  await denied(as('abeer', `update profiles set signup_name = 'Mohib'`))
+  await assert.rejects(as('abeer', `update profiles set display_name = 'Mohib\u202E M'`), /check constraint/)
 })
 
 test('onboarding and the public leaderboard', async () => {
