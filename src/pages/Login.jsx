@@ -9,7 +9,7 @@ const TICKER = ['Beijing', 'Shanghai', 'Zhangjiajie', 'Chongqing', 'Hong Kong', 
 // sign up / sign in with Google or email. First-timers land on "Create account".
 export default function Login() {
   const [mode, setMode] = useState('signup') // signup | signin | forgot | sent
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [form, setForm] = useState({ first: '', last: '', email: '', password: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [exists, setExists] = useState(false)
@@ -25,7 +25,8 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setExists(false)
-    if (mode === 'signup' && form.name.trim().length < 2) return setError('Add your name so friends know it’s you.')
+    if (mode === 'signup' && (!acct.validName(form.first) || !acct.validName(form.last)))
+      return setError('Add your first and last name, using letters only. Dashes are fine (Mary-Jane).')
     if (mode !== 'forgot' && mode !== 'signin' && form.password.length < 8) return setError('Use at least 8 characters for your password.')
     setBusy(true)
     try {
@@ -115,10 +116,16 @@ export default function Login() {
         {mode !== 'sent' ? (
           <form className="login-form" onSubmit={submit} noValidate>
             {mode === 'signup' && (
-              <label>
-                <span className="sr-only">Your name</span>
-                <input value={form.name} onChange={set('name')} placeholder="Your name" autoComplete="name" maxLength={60} required />
-              </label>
+              <div className="login-names">
+                <label>
+                  <span className="sr-only">First name</span>
+                  <input value={form.first} onChange={set('first')} placeholder="First name" autoComplete="given-name" maxLength={40} required />
+                </label>
+                <label>
+                  <span className="sr-only">Last name</span>
+                  <input value={form.last} onChange={set('last')} placeholder="Last name" autoComplete="family-name" maxLength={40} required />
+                </label>
+              </div>
             )}
             <label>
               <span className="sr-only">Email</span>

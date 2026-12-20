@@ -18,16 +18,27 @@ function friendly(error) {
   if (/email not confirmed/i.test(m)) return 'Confirm your email first. Check your inbox for the link we sent.'
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.'
   if (/should be different/i.test(m)) return 'Choose a password you haven’t used here before.'
+  if (/database error saving new user/i.test(m)) return 'We couldn’t create that account. Use a permanent email and a first and last name with letters only.'
   if (/expired|invalid.*(otp|token)/i.test(m)) return 'This link has expired or was already used. Ask for a new one.'
   return m
 }
 
-export async function signUp({ name, email, password }) {
+// Names: letters only, with single spaces or dashes between them (Mary-Jane). Same rule as the database.
+const NAME = /^\p{L}+(?:[ -]\p{L}+)*$/u
+export const cleanName = (s = '') => s.trim().replace(/\s+/g, ' ')
+export const validName = (s) => NAME.test(cleanName(s)) && cleanName(s).length <= 40
+
+export async function signUp({ first, last, email, password }) {
+  const f = cleanName(first)
+  const l = cleanName(last)
+  // Ask the server first, so a throwaway address gets a clear message.
+  const ok = check(await supabase.rpc('signup_email_ok', { p_email: email.trim() }))
+  if (ok === false) throw new Error('Please use a permanent email address. Temporary or throwaway emails can’t be used here.')
   const data = check(
     await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { full_name: name.trim() }, emailRedirectTo: redirect() },
+      options: { data: { first_name: f, last_name: l, full_name: `${f} ${l}` }, emailRedirectTo: redirect() },
     }),
   )
   // With email confirmation on, an address that already has an account comes back

@@ -35,7 +35,7 @@ before(async () => {
     create role anon nologin; create role authenticated nologin;
     create schema extensions; create schema auth;
     grant usage on schema auth, extensions, public to anon, authenticated;
-    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb);
+    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb, raw_app_meta_data jsonb default '{"provider":"google"}');
     create table auth.identities(user_id uuid references auth.users(id) on delete cascade, provider text, identity_data jsonb, created_at timestamptz default now());
     create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true),'')::jsonb $$;
     create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
@@ -109,6 +109,22 @@ test('email sign-ups join by first name once confirmed', async () => {
   await db.query('update auth.users set email_confirmed_at = now() where id = $1', [sh.id])
   assert.deepEqual((await as('shehryar', 'select * from split_link_me()')).map((r) => r.split_link_me), ['china'])
   delete U.shehryar
+})
+
+test('sign-up rules: no throwaway emails, real first and last names', async () => {
+  const add = (id, email, meta) => db.query(`insert into auth.users values ($1, $2, null, $3, '{"provider":"email"}')`, [id, email, meta])
+  const ok = async (e) => (await db.query('select signup_email_ok($1) ok', [e])).rows[0].ok
+  assert.equal(await ok('sam@gmail.com'), true)
+  assert.equal(await ok('sam@sharklasers.com'), false)
+  assert.equal(await ok('sam@x.mailinator.com'), false)
+  await assert.rejects(add('77777777-7777-7777-7777-777777777771', 'a@10minutemail.com', { first_name: 'Sam', last_name: 'Lee' }), /throwaway/)
+  await assert.rejects(add('77777777-7777-7777-7777-777777777772', 'b@example.com', { first_name: 'Sam' }), /First and last/)
+  await assert.rejects(add('77777777-7777-7777-7777-777777777773', 'c@example.com', { first_name: 'Sam!', last_name: 'Lee' }), /First and last/)
+  await assert.rejects(add('77777777-7777-7777-7777-777777777774', 'd@example.com', { first_name: "O'Neil", last_name: 'Lee' }), /First and last/)
+  await add('77777777-7777-7777-7777-777777777775', 'e@example.com', { first_name: ' Mary-Jane ', last_name: 'Núñez' })
+  const r = (await db.query(`select raw_user_meta_data m from auth.users where email = 'e@example.com'`)).rows[0].m
+  assert.equal(r.full_name, 'Mary-Jane Núñez')
+  await db.query(`delete from auth.users where email = 'e@example.com'`)
 })
 
 test('profiles: one per account, unique email, own row only', async () => {
