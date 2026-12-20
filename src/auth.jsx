@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { trips } from './data/trips.js'
 import * as api from './expenses/api.js'
+import { loadProfile } from './accounts/api.js'
 
-const AuthContext = createContext(null)
+export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
 // The participant an admin most likely is, from their Google name.
@@ -18,10 +19,16 @@ export function guessSelf(trip, user) {
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined)
   const [info, setInfo] = useState({ status: 'loading', mine: {}, admin: false })
+  const [profile, setProfile] = useState(undefined)
+  // True after a password-reset link: the page asks for a new password first.
+  const [recovery, setRecovery] = useState(false)
 
   useEffect(() => {
     api.supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = api.supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data } = api.supabase.auth.onAuthStateChange((e, s) => {
+      if (e === 'PASSWORD_RECOVERY') setRecovery(true)
+      setSession(s)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -29,6 +36,7 @@ export function AuthProvider({ children }) {
     const user = session?.user
     if (!user) return
     try {
+      setProfile(await loadProfile().catch(() => null))
       await api.linkMe()
       const admin = await api.isAdmin()
       if (admin) {
@@ -44,8 +52,14 @@ export function AuthProvider({ children }) {
   }, [session?.user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (session === null) setInfo({ status: 'signedOut', mine: {}, admin: false })
-    else if (session) refresh()
+    if (session === null) {
+      setInfo({ status: 'signedOut', mine: {}, admin: false })
+      setProfile(null)
+    }
+    else if (session) {
+      setInfo((i) => (i.status === 'signedOut' ? { ...i, status: 'loading' } : i))
+      refresh()
+    }
   }, [session, refresh])
 
   const user = session?.user
@@ -58,6 +72,12 @@ export function AuthProvider({ children }) {
     canSee: (tripId) => !!info.mine[tripId],
     memberOf: (tripId) => info.mine[tripId],
     refresh,
+    profile,
+    // Signed in but hasn't picked a home country and countries yet.
+    needsOnboarding: !!user && info.status === 'ready' && profile !== undefined && !profile?.onboarded_at,
+    reloadProfile: async () => setProfile(await loadProfile()),
+    recovery,
+    setRecovery,
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -4,6 +4,10 @@ import Home from './pages/Home.jsx'
 import TripPage from './pages/TripPage.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Locked from './pages/Locked.jsx'
+import Leaderboard from './pages/Leaderboard.jsx'
+import Onboarding from './pages/Onboarding.jsx'
+import { SetPassword } from './pages/Login.jsx'
+import { verifyFromUrl } from './accounts/api.js'
 import { AuthProvider, useAuth } from './auth.jsx'
 import { finishSignIn } from './expenses/api.js'
 
@@ -39,13 +43,17 @@ function Spinner() {
   )
 }
 
-function Routes() {
+function Routes({ linkError }) {
   const route = useRoute()
   const auth = useAuth()
   const trip = trips.find((t) => t.id === route.id)
 
   let page
   if (route.id === 'privacy') page = <Privacy />
+  else if (route.id === 'leaderboard') page = <Leaderboard />
+  else if (auth.recovery && auth.user) page = <SetPassword onDone={() => auth.setRecovery(false)} />
+  else if (auth.needsOnboarding) page = <Onboarding />
+  else if (route.id === 'countries' && auth.user && auth.status === 'ready') page = <Onboarding edit />
   else if (!trip) page = <Home />
   else if (auth.status === 'loading') page = <Spinner />
   else if (!auth.canSee(trip.id) && !(route.view === 'expenses' && route.params.get('invite')))
@@ -59,21 +67,33 @@ function Routes() {
   else page = <TripPage trip={trip} />
 
   return (
-    <div className="page-fade" key={route.key || 'home'}>
+    <div className="page-fade" key={auth.needsOnboarding ? 'onboarding' : route.key || 'home'}>
+      {linkError && (
+        <p className="link-error" role="alert">
+          {linkError}
+        </p>
+      )}
       {page}
     </div>
   )
 }
 
 export default function App() {
+  const [linkError, setLinkError] = useState('')
   useEffect(() => {
-    // Back from Google sign-in: /trips/?code=...
     const q = new URLSearchParams(window.location.search)
-    if (q.has('code') || q.has('error')) finishSignIn()
+    // From a confirm or reset email: /trips/?token_hash=...&type=email|recovery
+    if (q.has('token_hash')) {
+      verifyFromUrl(q)
+        .catch((e) => setLinkError(e.message))
+        .finally(() => window.history.replaceState(null, '', window.location.pathname + '#/'))
+    }
+    // Back from a code-flow sign-in: /trips/?code=...
+    else if (q.has('code') || q.has('error')) finishSignIn()
   }, [])
   return (
     <AuthProvider>
-      <Routes />
+      <Routes linkError={linkError} />
     </AuthProvider>
   )
 }

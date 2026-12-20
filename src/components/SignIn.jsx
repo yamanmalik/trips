@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { googleClientId, renderGoogleButton, signOut } from '../expenses/api.js'
 import { GoogleLogo } from '../expenses/ui.jsx'
 import { useAuth } from '../auth.jsx'
+import { deleteMyAccount } from '../accounts/api.js'
 
 export function SignInCard({ title = 'Sign in to open your trips', text }) {
   return (
@@ -59,8 +60,9 @@ export function SignInButton() {
 }
 
 export function AccountButton() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const [open, setOpen] = useState(false)
+  const [confirm, setConfirm] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
     if (!open) return
@@ -70,7 +72,7 @@ export function AccountButton() {
   }, [open])
   if (!user) return null
   const meta = user.user_metadata || {}
-  const name = meta.full_name || meta.name || user.email
+  const name = profile?.display_name || meta.full_name || meta.name || user.email
   const initials = name
     .split(' ')
     .map((w) => w[0])
@@ -96,11 +98,65 @@ export function AccountButton() {
             <br />
             {user.email}
           </p>
+          <a href="#/countries" onClick={() => setOpen(false)}>
+            Edit my countries
+          </a>
+          <a href="#/leaderboard" onClick={() => setOpen(false)}>
+            Leaderboard
+          </a>
           <button type="button" onClick={() => signOut().then(() => (window.location.hash = '#/'))}>
             Sign out
           </button>
+          <button type="button" className="acct-danger" onClick={() => setConfirm(true)}>
+            Delete account
+          </button>
         </div>
       )}
+      {confirm && <DeleteAccount onClose={() => setConfirm(false)} />}
+    </div>
+  )
+}
+
+// Asks to type DELETE first, since this can't be undone.
+function DeleteAccount({ onClose }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function go() {
+    setBusy(true)
+    setError('')
+    try {
+      await deleteMyAccount()
+      window.location.hash = '#/'
+      window.location.reload()
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="del-title">
+      <div className="modal-card">
+        <h2 id="del-title">Delete your account?</h2>
+        <p>This removes your sign-in, your profile and your countries, and takes you off the leaderboard. It can’t be undone.</p>
+        <label className="onb-field">
+          Type DELETE to confirm
+          <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+        </label>
+        {error && (
+          <p className="login-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="btn-plain" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn-danger" disabled={text.trim() !== 'DELETE' || busy} onClick={go}>
+            {busy ? 'Deleting…' : 'Delete account'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

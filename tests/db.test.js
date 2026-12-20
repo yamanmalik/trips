@@ -35,7 +35,8 @@ before(async () => {
     create role anon nologin; create role authenticated nologin;
     create schema extensions; create schema auth;
     grant usage on schema auth, extensions, public to anon, authenticated;
-    create table auth.users(id uuid primary key);
+    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
+    create table auth.identities(user_id uuid references auth.users(id) on delete cascade, provider text, identity_data jsonb, created_at timestamptz default now());
     create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true),'')::jsonb $$;
     create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
     grant execute on all functions in schema auth to anon, authenticated;
@@ -44,7 +45,10 @@ before(async () => {
     alter default privileges in schema public grant all on functions to anon, authenticated;
   `)
   for (const f of fs.readdirSync(dir).sort()) await db.exec(fs.readFileSync(new URL(f, dir), 'utf8'))
-  for (const u of Object.values(U)) await db.query('insert into auth.users values ($1)', [u.id])
+  for (const u of Object.values(U)) {
+    await db.query('insert into auth.users values ($1, $2, now())', [u.id, u.email])
+    await db.query(`insert into auth.identities(user_id, provider, identity_data) values ($1, 'google', jsonb_build_object('full_name', $2::text))`, [u.id, u.name])
+  }
   await db.exec(`insert into split_admins values ('owner@example.com')`)
 })
 
@@ -95,4 +99,33 @@ test('expenses: members only, shares must add up', async () => {
   // Mohib isn't on the China trip, so he can't move an expense there or see it.
   await assert.rejects(as('mohib', 'select split_save_expense($1)', [exp({ id, trip_id: 'china' })]))
   assert.equal((await as('mohib', 'delete from split_expenses returning id')).length, 1)
+})
+
+test('profiles: one per account, unique email, own row only', async () => {
+  assert.equal((await db.query('select count(*)::int n from profiles')).rows[0].n, 4)
+  await assert.rejects(db.query(`insert into auth.users values ('55555555-5555-5555-5555-555555555555', 'ABEER@example.com', null)`), /unique/)
+  assert.deepEqual((await as('abeer', 'select email from profiles')).map((r) => r.email), ['abeer@example.com'])
+  await denied(as('abeer', `update profiles set hidden = true`))
+  await denied(as('abeer', `update profiles set email = 'x@example.com'`))
+})
+
+test('onboarding and the public leaderboard', async () => {
+  await as('abeer', `select save_onboarding('Abeer L.', 'CA', array['CA','US','GB','FR'], true)`)
+  await as('mohib', `select save_onboarding('Mohib M.', 'GB', array['GB','FR'], true)`)
+  await as('fake', `select save_onboarding('Hidden', 'US', array['US','CA','GB','FR','IT'], false)`)
+  await assert.rejects(as('mohib', `select save_onboarding('Mohib M.', 'GB', array['ZZ'], true)`), /foreign key/)
+  const rows = await as(null, 'select * from travel_leaderboard(10)')
+  assert.deepEqual(rows.map((r) => [r.display_name, Number(r.countries)]), [['Abeer L.', 4], ['Mohib M.', 2]])
+  assert.deepEqual([...rows[1].codes].sort(), ['FR', 'GB'])
+  assert.ok(!('email' in rows[0]))
+  assert.equal((await as('mohib', 'select * from travel_leaderboard(10) where is_me')).length, 1)
+  await denied(as(null, 'select * from profiles'))
+  await denied(as(null, 'select * from visited'))
+  assert.deepEqual(await as('abeer', 'select country from visited where user_id <> auth.uid()'), [])
+})
+
+test('delete my account removes profile and countries', async () => {
+  await as('fake', 'select delete_my_account()')
+  assert.equal((await db.query('select count(*)::int n from profiles where id = $1', [U.fake.id])).rows[0].n, 0)
+  assert.equal((await db.query('select count(*)::int n from visited where user_id = $1', [U.fake.id])).rows[0].n, 0)
 })
