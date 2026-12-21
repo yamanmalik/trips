@@ -27,7 +27,7 @@ async function as(who, q, params = []) {
     await db.exec('reset role')
   }
 }
-const denied = (p) => assert.rejects(p, /permission denied|not valid|Only the trip owner|not in this trip/)
+const denied = (p) => assert.rejects(p, /permission denied|not valid|Only |not in this trip|Sign in first/)
 const M = (ids) => JSON.stringify(ids.map(([id, name]) => ({ id, name, initials: 'XX' })))
 
 before(async () => {
@@ -253,4 +253,57 @@ test('flights are private to their owner', async () => {
   await assert.rejects(as('abeer', `insert into flights(origin, dest) values ('JFK','JFK')`))
   await assert.rejects(as('abeer', `insert into flights(origin, dest) values ('jfk','LHR')`))
   await assert.rejects(as('abeer', `insert into flights(origin, dest, flight_no) values ('JFK','LHR','hello')`))
+})
+
+test('trips anyone can make: nights rule, invites, plans after accept', async () => {
+  await db.query(`update profiles set username = 'yaman.t', hidden = false where id = $1`, [U.yaman.id])
+  await db.query(`update profiles set username = 'abeer.t', hidden = false where id = $1`, [U.abeer.id])
+  await db.query(`update profiles set username = 'mohib.t', hidden = false where id = $1`, [U.mohib.id])
+  const trip = (stops, extra = {}) => JSON.stringify({ title: 'China', country: 'CN', start_date: '2027-05-14', end_date: '2027-05-20', stops, fly_in: 'pek', fly_out: 'CKG', ...extra })
+  await denied(as(null, `select create_itinerary($1::jsonb)`, [trip([{ city: 'Beijing', nights: 6 }])]))
+  await assert.rejects(as('yaman', `select create_itinerary($1::jsonb)`, [trip([{ city: 'Beijing', nights: 6 }, { city: 'Shanghai', nights: 0 }])]), /at least 1 night/)
+  await assert.rejects(as('yaman', `select create_itinerary($1::jsonb)`, [trip([{ city: 'Beijing', nights: 2 }, { city: 'Shanghai', nights: 2 }])]), /add up/)
+  await assert.rejects(as('yaman', `select create_itinerary($1::jsonb)`, [trip([{ city: 'Beijing', nights: 6 }], { cover: { url: 'https://evil.example/x.jpg' } })]), /Pexels/)
+  const id = (await as('yaman', `select create_itinerary($1::jsonb) id`, [trip([{ city: ' Beijing ', nights: 3 }, { city: 'Chongqing', nights: 3 }], { cover: { url: 'https://images.pexels.com/photos/1/a.jpg', photographer: 'A', junk: 'x' } })]))[0].id
+  const row = (await as('yaman', `select * from itineraries where id = $1`, [id]))[0]
+  assert.equal(row.fly_in, 'PEK')
+  assert.equal(row.stops[0].city, 'Beijing')
+  assert.equal(row.cover.junk, undefined)
+  // Others can't see it or add plans until invited and accepted.
+  assert.equal((await as('abeer', `select count(*)::int n from itineraries`))[0].n, 0)
+  await assert.rejects(as('abeer', `insert into itinerary_entries(itinerary_id, day, kind, name) values ($1, '2027-05-15', 'lunch', 'Duck')`, [id]))
+  await denied(as('abeer', `select invite_to_itinerary($1, array['mohib.t'])`, [id]))
+  assert.equal((await as('abeer', `select count(*)::int n from find_travelers('yaman')`))[0].n, 1)
+  assert.equal((await as(null, `select 1`)).length, 1)
+  await denied(as(null, `select * from find_travelers('yaman')`))
+  assert.equal((await as('yaman', `select invite_to_itinerary($1, array['abeer.t', 'nobody.here', 'yaman.t']) n`, [id]))[0].n, 1)
+  const inv = await as('abeer', `select * from my_itinerary_invites()`)
+  assert.equal(inv.length, 1)
+  assert.equal(inv[0].inviter_username, 'yaman.t')
+  // Invited: sees the preview, not the plans.
+  await as('yaman', `insert into itinerary_entries(itinerary_id, day, kind, name, at) values ($1, '2027-05-15', 'sunrise', 'Great Wall', '05:10')`, [id])
+  assert.equal((await as('abeer', `select count(*)::int n from itineraries`))[0].n, 1)
+  assert.equal((await as('abeer', `select count(*)::int n from itinerary_entries`))[0].n, 0)
+  await denied(as('abeer', `select itinerary_link($1)`, [id]))
+  await assert.rejects(as('yaman', `insert into itinerary_entries(itinerary_id, day, kind, name) values ($1, '2027-06-15', 'lunch', 'Late')`, [id]), /outside/)
+  assert.equal((await as('abeer', `select respond_itinerary_invite($1, true, 'yyz') r`, [id]))[0].r, 'accepted')
+  assert.equal((await as('abeer', `select count(*)::int n from itinerary_entries`))[0].n, 1)
+  await as('abeer', `insert into itinerary_entries(itinerary_id, day, kind, name) values ($1, '2027-05-16', 'dinner', 'Hotpot')`, [id])
+  const people = await as('abeer', `select username, status, home_airport from itinerary_people($1)`, [id])
+  assert.deepEqual(people.map((p) => p.username), ['yaman.t', 'abeer.t'])
+  assert.equal(people[1].home_airport, 'YYZ')
+  // Only the owner edits the trip; shrinking the dates drops plans outside them.
+  await denied(as('abeer', `select update_itinerary($1, '{"title":"Mine"}')`, [id]))
+  await assert.rejects(as('yaman', `select update_itinerary($1, '{"end_date":"2027-05-16"}')`, [id]), /add up/)
+  await as('yaman', `select update_itinerary($1, $2::jsonb)`, [id, JSON.stringify({ end_date: '2027-05-15', stops: [{ city: 'Beijing', nights: 1 }] })])
+  assert.equal((await as('yaman', `select count(*)::int n from itinerary_entries`))[0].n, 1)
+  // Mohib joins with the link; Abeer can't delete the trip; the owner can.
+  const tok = (await as('abeer', `select itinerary_link($1) t`, [id]))[0].t
+  assert.equal((await as('mohib', `select join_itinerary_link($1) id`, [tok]))[0].id, id)
+  assert.equal((await as('mohib', `select count(*)::int n from itinerary_entries`))[0].n, 1)
+  await assert.rejects(as('mohib', `select join_itinerary_link('nope')`), /no longer works/)
+  await denied(as('abeer', `select delete_itinerary($1)`, [id]))
+  await denied(as('abeer', `select * from itinerary_links`))
+  await as('yaman', `select delete_itinerary($1)`, [id])
+  assert.equal((await as('abeer', `select count(*)::int n from itineraries`))[0].n, 0)
 })

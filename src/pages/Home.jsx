@@ -10,6 +10,24 @@ import Login from './Login.jsx'
 import RankTile from '../components/RankTile.jsx'
 import TravelMap from '../components/TravelMap.jsx'
 import BalanceCard from '../components/BalanceCard.jsx'
+import { listItineraries, myInvites } from '../itineraries/api.js'
+import { isPastTrip, rangeLabel, nightsBetween, todayIso } from '../itineraries/plan.js'
+import { flag } from '../data/countries.js'
+
+function MadeTrip({ t }) {
+  const days = nightsBetween(todayIso(), t.start_date)
+  const when = isPastTrip(t) ? '' : days > 1 ? `${days} days` : days === 1 ? 'Tomorrow' : 'Now'
+  return (
+    <a className="mini-trip" href={`#/t/${t.id}`}>
+      {t.cover?.thumb ? <img src={t.cover.thumb} alt="" loading="lazy" /> : <span className="mini-flag">{flag(t.country)}</span>}
+      <span className="mini-main">
+        <strong>{t.title}</strong>
+        <span>{rangeLabel(t.start_date, t.end_date)}</span>
+      </span>
+      {when ? <span className="mini-in">{when}</span> : <Chevron />}
+    </a>
+  )
+}
 
 const HOUR = 3600000
 
@@ -24,8 +42,12 @@ export default function Home() {
   const [board, setBoard] = useState(null)
   const [requested, setRequested] = useState({})
   const [inbox, setInbox] = useState([])
+  const [made, setMade] = useState([])
+  const [invites, setInvites] = useState([])
   useEffect(() => {
     if (auth.status !== 'ready') return
+    listItineraries().then(setMade).catch(() => {})
+    myInvites().then(setInvites).catch(() => {})
     leaderboard(100).then(setBoard).catch(() => setBoard([]))
     myTripRequests()
       .then((rows) => setRequested(Object.fromEntries(rows.map((r) => [r.trip_id, r.status]))))
@@ -42,6 +64,8 @@ export default function Home() {
   const past = mine.filter((t) => isPast(t)).reverse()
   const others = sorted.filter((t) => !auth.canSee(t.id) && !isPast(t))
   const [next, ...later] = upcoming
+  const madeUpcoming = made.filter((t) => !isPastTrip(t))
+  const madePast = made.filter((t) => isPastTrip(t)).reverse()
   const p = auth.profile || {}
   const first = (p.display_name || auth.user?.user_metadata?.full_name || '').split(' ')[0]
 
@@ -74,7 +98,20 @@ export default function Home() {
             <span>Review ›</span>
           </a>
         )}
+        {invites.length > 0 && (
+          <a className="inbox-banner" href={invites.length === 1 ? `#/t/${invites[0].itinerary_id}` : '#/profile'}>
+            <b>{invites.length === 1 ? `${invites[0].inviter_name.split(' ')[0]} invited you to ${invites[0].title}` : `${invites.length} trip invites`}</b>
+            <span>View ›</span>
+          </a>
+        )}
         <RankTile board={board} profile={p} href="#/leaderboard" />
+
+        {madeUpcoming.length > 0 && (
+          <>
+            <p className="kicker kicker--muted">Trips you’re planning</p>
+            {madeUpcoming.map((t) => <MadeTrip key={t.id} t={t} />)}
+          </>
+        )}
 
         {later.length > 0 && (
           <>
@@ -92,7 +129,7 @@ export default function Home() {
           </>
         )}
 
-        <div className="soon-tile" aria-disabled="true">
+        <a className="soon-tile soon-tile--live" href="#/new">
           <span className="soon-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />
@@ -100,10 +137,10 @@ export default function Home() {
           </span>
           <span className="mini-main">
             <strong>Create a trip</strong>
-            <span>Plan it, invite friends, split costs</span>
+            <span>Cities, dates, day plans and friends</span>
           </span>
-          <span className="soon-pill">Coming soon</span>
-        </div>
+          <Chevron />
+        </a>
 
         {ready && auth.user && <BalanceCard trips={mine} upcoming={upcoming} />}
 
@@ -126,9 +163,10 @@ export default function Home() {
           </>
         )}
 
-        {past.length > 0 && (
+        {(past.length > 0 || madePast.length > 0) && (
           <>
             <p className="kicker kicker--muted">Past trips</p>
+            {madePast.map((t) => <MadeTrip key={t.id} t={t} />)}
             {past.map((t) => (
               <a key={t.id} className="mini-trip" href={`#/${t.id}`}>
                 <img src={asset(t.image)} alt="" loading="lazy" />

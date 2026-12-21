@@ -12,8 +12,12 @@ import UserProfile from './pages/UserProfile.jsx'
 import { verifyFromUrl } from './accounts/api.js'
 import { AuthProvider, useAuth } from './auth.jsx'
 import { finishSignIn } from './expenses/api.js'
+import Join, { pendingJoin } from './itineraries/Join.jsx'
+import './itineraries/itin.css'
 
 const ExpensesPage = lazy(() => import('./expenses/ExpensesPage.jsx'))
+const CreateTrip = lazy(() => import('./itineraries/CreateTrip.jsx'))
+const ItinPage = lazy(() => import('./itineraries/ItinPage.jsx'))
 
 // Hash routing (#/china, #/china/expenses?invite=...) works on any static host.
 function parse() {
@@ -49,6 +53,11 @@ function Routes({ linkError }) {
   const route = useRoute()
   const auth = useAuth()
   const trip = trips.find((t) => t.id === route.id)
+  // Back from sign-up with a trip invite link waiting: finish joining.
+  useEffect(() => {
+    const k = auth.status === 'ready' && route.id !== 'join' && pendingJoin()
+    if (k) window.location.hash = `#/join?k=${k}`
+  }, [auth.status, route.id])
 
   let page
   if (route.id === 'privacy') page = <Privacy />
@@ -62,6 +71,11 @@ function Routes({ linkError }) {
   else if (route.id === 'settings' && auth.user) page = <Settings />
   else if (route.id === 'account' && auth.user && auth.profile) page = <Account />
   else if (route.id === 'password' && auth.user) page = <SetPassword onDone={() => (window.location.hash = '#/settings')} />
+  else if (route.id === 'join') page = <Join token={route.params.get('k')} />
+  else if (route.id === 'new' && auth.user) page = <Suspense fallback={<Spinner />}><CreateTrip /></Suspense>
+  else if (route.id === 't' && route.view && auth.user && auth.status === 'ready')
+    page = <Suspense fallback={<Spinner />}><ItinPage key={route.view} id={route.view} /></Suspense>
+  else if (route.id === 't' && auth.user) page = <Spinner />
   else if (!trip) page = <Home />
   else if (auth.status === 'loading') page = <Spinner />
   else if (!auth.canSee(trip.id) && !(route.view === 'expenses' && route.params.get('invite')))

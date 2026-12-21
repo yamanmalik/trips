@@ -10,6 +10,43 @@ import RankTile from '../components/RankTile.jsx'
 import UsernameField from '../components/UsernameField.jsx'
 import { DeleteAccount } from '../components/SignIn.jsx'
 import * as acct from '../accounts/api.js'
+import { myInvites, respondInvite } from '../itineraries/api.js'
+import { rangeLabel } from '../itineraries/plan.js'
+
+// Trip invites (design 8): a card per invite with Ignore and View trip.
+function TripInvites({ rows, setRows }) {
+  const [busy, setBusy] = useState(null)
+  if (!rows.length) return null
+  async function ignore(r) {
+    setBusy(r.itinerary_id)
+    try {
+      await respondInvite(r.itinerary_id, false)
+      setRows((x) => x.filter((y) => y.itinerary_id !== r.itinerary_id))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <>
+      <p className="prof-sec" id="invites">Trip invites</p>
+      {rows.map((r) => (
+        <div key={r.itinerary_id} className="tinv" style={{ background: r.cover?.color || 'var(--card)' }}>
+          {r.cover?.thumb && <img src={r.cover.thumb} alt="" />}
+          <div className="tinv-shade" />
+          <div className="tinv-copy">
+            <small>{r.inviter_name.split(' ')[0]} invited you</small>
+            <b>{r.title} {flag(r.country)}</b>
+            <span>{rangeLabel(r.start_date, r.end_date)} · {r.stops.map((x) => x.city).join(' → ')}</span>
+            <div className="tinv-act">
+              <button type="button" className="req-no" disabled={busy === r.itinerary_id} onClick={() => ignore(r)}>Ignore</button>
+              <a className="req-yes" href={`#/t/${r.itinerary_id}`}>View trip</a>
+            </div>
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
 
 function Requests() {
   const auth = useAuth()
@@ -97,8 +134,10 @@ export default function Profile() {
   const { auth, p, name, photo } = useMe()
   const friends = useFriends()
   const [board, setBoard] = useState(null)
+  const [invites, setInvites] = useState([])
   useEffect(() => {
     leaderboard(100).then(setBoard).catch(() => setBoard([]))
+    myInvites().then(setInvites).catch(() => {})
   }, [])
   const mine = trips.filter((t) => auth.canSee(t.id))
   const next = mine.filter((t) => !isPast(t)).sort((a, b) => a.start.localeCompare(b.start))[0]
@@ -116,9 +155,14 @@ export default function Profile() {
           <a className="prof-icon" href="#/" aria-label="Back to trips">
             ‹
           </a>
+          <span className="prof-top-r">
+          <a className={`prof-icon prof-bell${invites.length ? ' on' : ''}`} href="#/profile" onClick={(e) => { e.preventDefault(); document.getElementById('invites')?.scrollIntoView({ behavior: 'smooth' }) }} aria-label={invites.length ? `${invites.length} trip invites` : 'No new invites'}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+          </a>
           <a className="prof-icon" href="#/settings" aria-label="Settings">
             ⚙︎
           </a>
+          </span>
         </div>
       </div>
       <div className="prof-body">
@@ -137,6 +181,7 @@ export default function Profile() {
           </div>
         </div>
 
+        <TripInvites rows={invites} setRows={setInvites} />
         <Requests />
 
         <RankTile board={board} profile={p} href="#/leaderboard" />
