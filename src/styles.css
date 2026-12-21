@@ -587,3 +587,4 @@ h1, .section-title, .tl-text strong, .signin h2, .ticket-title { font-family: va
   .dt-sheet, .dt-backdrop, .dt-tile img { transition-duration: 0.01ms; }
   .dt-layer { transition: none; }
 }
+.brand-lockup { display: block; height: 26px; width: auto; filter: drop-shadow(0 1px 8px rgba(0, 0, 0, 0.45)); }

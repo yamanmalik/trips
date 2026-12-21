@@ -163,7 +163,7 @@ function HeroTop() {
   return (
     <div className="hero2-top">
       <span className="hero2-brand">
-        <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
+        <img className="brand-lockup" src={asset('brand/lockup-on-dark.svg')} alt="TripPlanner" />
       </span>
       <AccountButton />
     </div>

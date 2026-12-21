@@ -86,7 +86,7 @@ export default function Login() {
         <img src={asset('img/nyc.jpg')} alt="" />
       </div>
       <p className="login-brand">
-        <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
+        <img className="brand-lockup" src={asset('brand/lockup-on-dark.svg')} alt="TripPlanner" />
       </p>
       <div className="login-ticker" aria-hidden="true">
         <div className="login-ticker-track">
@@ -225,7 +225,7 @@ export function SetPassword({ onDone }) {
   return (
     <main className="login login--plain">
       <p className="login-brand">
-        <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
+        <img className="brand-lockup" src={asset('brand/lockup-on-dark.svg')} alt="TripPlanner" />
       </p>
       <div className="login-body">
         <h1 className="login-title">Choose a new password</h1>
@@ -282,7 +282,7 @@ export function PickUsername({ onDone }) {
   return (
     <main className="login login--plain">
       <p className="login-brand">
-        <span className="splash-mark" aria-hidden="true">T</span>TripPlanner
+        <img className="brand-lockup" src={asset('brand/lockup-on-dark.svg')} alt="TripPlanner" />
       </p>
       <div className="login-body">
         <h1 className="login-title">Confirm your details</h1>
