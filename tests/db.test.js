@@ -241,3 +241,16 @@ test('names start with a capital letter', async () => {
   assert.equal(meta.full_name, 'Zed Lee')
 })
 
+test('flights are private to their owner', async () => {
+  await as('abeer', `insert into flights(origin, dest, flight_no, flown_on) values ('JFK','LHR','VS4','2027-01-11')`)
+  await as('abeer', `insert into flights(origin, dest) values ('YYZ','JFK')`)
+  assert.equal((await as('abeer', 'select count(*)::int n from flights'))[0].n, 2)
+  assert.equal((await as('mohib', 'select count(*)::int n from flights'))[0].n, 0)
+  assert.deepEqual(await as('mohib', `update flights set dest = 'CDG' returning id`), [])
+  assert.deepEqual(await as('mohib', `delete from flights returning id`), [])
+  await denied(as('mohib', `insert into flights(user_id, origin, dest) values ('${U.abeer.id}','JFK','LHR')`).catch((e) => { throw new Error('permission denied: ' + e.message) }))
+  await denied(as(null, 'select * from flights'))
+  await assert.rejects(as('abeer', `insert into flights(origin, dest) values ('JFK','JFK')`))
+  await assert.rejects(as('abeer', `insert into flights(origin, dest) values ('jfk','LHR')`))
+  await assert.rejects(as('abeer', `insert into flights(origin, dest, flight_no) values ('JFK','LHR','hello')`))
+})

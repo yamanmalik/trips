@@ -9,6 +9,7 @@ import { leaderboard, myTripRequests, requestsForMyTrips } from '../accounts/api
 import Login from './Login.jsx'
 import RankTile from '../components/RankTile.jsx'
 import TravelMap from '../components/TravelMap.jsx'
+import BalanceCard from '../components/BalanceCard.jsx'
 
 const HOUR = 3600000
 
@@ -103,6 +104,8 @@ export default function Home() {
           </span>
           <span className="soon-pill">Coming soon</span>
         </div>
+
+        {ready && auth.user && <BalanceCard trips={mine} upcoming={upcoming} />}
 
         {auth.user && auth.profile && <TravelMap visited={p.countries || []} home={p.home_country} headClass="kicker kicker--muted" />}
 
