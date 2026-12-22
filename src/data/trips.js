@@ -263,9 +263,9 @@ export const trips = [
         image: 'img/d-wtc.jpg',
         items: [
           'Morning: brunch at Milk and Honey in Bay Ridge.',
-          'Around 2-3 PM: One World Observatory, about an hour. Book a timed slot ahead.',
-          'Late afternoon: shopping in SoHo.',
-          'Dinner at Au Za\'atar in the East Village: the tableside shawarma to share. Reserve ahead and ask if the meat is halal.',
+          'Around 2 PM: One World Observatory, about an hour. Book a timed slot ahead.',
+          'Then shopping in SoHo until about 5:30 PM.',
+          '6 PM: dinner at Au Za\'atar in the East Village: the tableside shawarma to share. Reserve ahead and ask if the meat is halal.',
           'Finish uptown at the Rockefeller Center tree.',
         ],
       },
@@ -323,7 +323,7 @@ export const trips = [
       items: [
         { name: 'Adel\'s Famous Halal Food', note: 'Friday night. The chicken-and-rice cart at 49th & 6th.', halal: true },
         { name: 'Milk and Honey', note: 'Saturday brunch. 9402 3rd Ave, Bay Ridge. Listed as fully halal on Zabihah.', halal: true },
-        { name: 'Au Za\'atar', note: 'Saturday dinner. 188 Avenue A, East Village. Tableside shawarma for 2-4 people, about $138 chicken or $158 beef or lamb. Halal not confirmed, so ask when you book.', halal: false },
+        { name: 'Au Za\'atar', note: 'Saturday dinner, 6 PM. 188 Avenue A, East Village. Tableside shawarma for 2-4 people, about $138 chicken or $158 beef or lamb. Halal not confirmed, so ask when you book.', halal: false },
         { name: 'Boathouse Rooftop', note: 'Tuesday night. 32-72 Steinway St, 6th floor, Astoria. Dinner and shisha. Listed as partially halal, so ask which meats are.', halal: false },
       ],
     },
