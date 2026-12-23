@@ -307,3 +307,79 @@ test('trips anyone can make: nights rule, invites, plans after accept', async ()
   await as('yaman', `select delete_itinerary($1)`, [id])
   assert.equal((await as('abeer', `select count(*)::int n from itineraries`))[0].n, 0)
 })
+
+test('friends: request, accept, decline quietly, cancel, remove', async () => {
+  const rel = async (me, other) => (await as(me, `select relation from public_profile($1)`, [other]))[0].relation
+  const inbox = async (me) => (await as(me, `select username from my_friends() where relation = 'in'`)).map((r) => r.username)
+  await db.exec('delete from friendships')
+  await denied(as(null, `select send_friend_request('abeer.t')`))
+  await denied(as(null, 'select * from my_friends()'))
+  await denied(as('mohib', 'select * from friendships'))
+  await denied(as('mohib', `insert into friendships(a, b, requested_by, status) values ('${U.abeer.id}', '${U.mohib.id}', '${U.mohib.id}', 'accepted')`))
+  await denied(as('mohib', `select friend_relation('${U.abeer.id}')`))
+  await assert.rejects(as('mohib', `select send_friend_request('nobody.here')`), /No one has/)
+  await assert.rejects(as('mohib', `select send_friend_request('mohib.t')`), /you/)
+  // Ask; only the other person can accept.
+  assert.equal((await as('mohib', `select send_friend_request('ABEER.t') r`))[0].r, 'out')
+  assert.deepEqual([await rel('mohib', 'abeer.t'), await rel('abeer', 'mohib.t')], ['out', 'in'])
+  assert.deepEqual(await inbox('abeer'), ['mohib.t'])
+  await assert.rejects(as('mohib', `select respond_friend_request('abeer.t', true)`), /no longer/)
+  await assert.rejects(as('yaman', `select respond_friend_request('mohib.t', true)`), /no longer/)
+  assert.equal((await as('abeer', `select remove_friend('mohib.t') r`))[0].r, 'in') // can't delete a request to me
+  // Decline: gone for Abeer, still "sent" for Mohib, and asking again doesn't bother her.
+  assert.equal((await as('abeer', `select respond_friend_request('mohib.t', false) r`))[0].r, 'none')
+  assert.deepEqual([await rel('mohib', 'abeer.t'), await inbox('abeer')], ['out', []])
+  assert.equal((await as('mohib', `select remove_friend('abeer.t') r`))[0].r, 'none')
+  assert.equal((await as('mohib', `select send_friend_request('abeer.t') r`))[0].r, 'out')
+  assert.deepEqual(await inbox('abeer'), [])
+  // A week later it counts again.
+  await db.exec(`update friendships set decided_at = now() - interval '8 days'`)
+  await as('mohib', `select send_friend_request('abeer.t')`)
+  assert.deepEqual(await inbox('abeer'), ['mohib.t'])
+  // She adds him instead of tapping Accept: same thing.
+  assert.equal((await as('abeer', `select send_friend_request('mohib.t') r`))[0].r, 'friend')
+  assert.equal(await rel('mohib', 'abeer.t'), 'friend')
+  assert.deepEqual((await as('mohib', 'select relation, username from my_friends()')), [{ relation: 'friend', username: 'abeer.t' }])
+  assert.equal((await as('mohib', `select relation from find_travelers('abeer.')`))[0].relation, 'friend')
+  assert.equal((await as('mohib', `select * from find_travelers('__')`)).length, 0)
+  assert.ok((await as('mohib', 'select username from my_travel_friends()')).some((r) => r.username === 'abeer.t'))
+  assert.equal((await as('mohib', `select remove_friend('abeer.t') r`))[0].r, 'none')
+  assert.equal(await rel('abeer', 'mohib.t'), 'none')
+})
+
+test('flights on profiles: friends only, airports only, never upcoming', async () => {
+  await db.exec('delete from friendships; delete from flights')
+  await as('abeer', `insert into flights(origin, dest, flight_no, flown_on) values ('YYZ','LHR','AC848','2024-05-01'), ('JFK','NCE',null,current_date), ('JFK','PEK','CA982','2027-05-14')`)
+  await as('abeer', `insert into flights(origin, dest) values ('LHR','CDG')`)
+  const see = async (who) => as(who, `select * from user_flights('abeer.t')`)
+  const access = async (who) => (await as(who, `select flights from public_profile('abeer.t')`))[0].flights
+  assert.deepEqual([await see('mohib'), await access('mohib')], [[], 'friends'])
+  await as('mohib', `select send_friend_request('abeer.t')`)
+  assert.deepEqual(await see('mohib'), []) // asking isn't enough
+  await as('abeer', `select respond_friend_request('mohib.t', true)`)
+  assert.deepEqual(await see('mohib'), [{ origin: 'LHR', dest: 'CDG' }, { origin: 'YYZ', dest: 'LHR' }])
+  assert.equal(await access('mohib'), 'visible')
+  assert.equal((await as('mohib', 'select count(*)::int n from flights'))[0].n, 0) // the table stays private
+  assert.deepEqual(await see('yaman'), [])
+  await as('abeer', `select set_flights_visibility('me')`)
+  assert.deepEqual([await see('mohib'), await access('mohib')], [[], 'private'])
+  await as('abeer', `select set_flights_visibility('everyone')`)
+  assert.equal((await see('yaman')).length, 2)
+  await denied(see(null))
+  await assert.rejects(as('abeer', `select set_flights_visibility('all')`))
+  await denied(as('mohib', `update profiles set flights_visibility = 'everyone'`))
+  await as('abeer', `select set_flights_visibility('friends')`)
+})
+
+test('people already on a trip together start as friends, once', async () => {
+  const sql = fs.readFileSync(new URL('017_friends.sql', dir), 'utf8')
+  await db.exec('delete from friendships')
+  await db.exec(sql)
+  const pairs = async () => (await db.query('select count(*)::int n from friendships')).rows[0].n
+  const n = await pairs()
+  assert.ok(n >= 3)
+  assert.equal((await as('yaman', `select relation from public_profile('abeer.t')`))[0].relation, 'friend')
+  await as('yaman', `select remove_friend('abeer.t')`)
+  await db.exec(sql)
+  assert.equal(await pairs(), n - 1)
+})

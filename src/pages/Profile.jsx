@@ -8,27 +8,32 @@ import { signOut } from '../expenses/api.js'
 import { countries, countryName, flag, searchCountries } from '../data/countries.js'
 import RankTile from '../components/RankTile.jsx'
 import UsernameField from '../components/UsernameField.jsx'
-import { DeleteAccount } from '../components/SignIn.jsx'
+import { Badge, DeleteAccount } from '../components/SignIn.jsx'
+import { AddPersonIcon, PersonLink, RequestCard } from '../components/Friends.jsx'
+import { Face } from '../itineraries/Face.jsx'
+import { firstName, nCountries, setFlightsVisibility } from '../accounts/friends.js'
 import * as acct from '../accounts/api.js'
-import { myInvites, respondInvite } from '../itineraries/api.js'
+import { respondInvite } from '../itineraries/api.js'
 import { rangeLabel } from '../itineraries/plan.js'
 
 // Trip invites (design 8): a card per invite with Ignore and View trip.
-function TripInvites({ rows, setRows }) {
+function TripInvites() {
+  const auth = useAuth()
+  const rows = auth.social.invites
   const [busy, setBusy] = useState(null)
   if (!rows.length) return null
   async function ignore(r) {
     setBusy(r.itinerary_id)
     try {
       await respondInvite(r.itinerary_id, false)
-      setRows((x) => x.filter((y) => y.itinerary_id !== r.itinerary_id))
+      await auth.reloadSocial()
     } finally {
       setBusy(null)
     }
   }
   return (
     <>
-      <p className="prof-sec" id="invites">Trip invites</p>
+      <p className="prof-sec">Trip invites</p>
       {rows.map((r) => (
         <div key={r.itinerary_id} className="tinv" style={{ background: r.cover?.color || 'var(--card)' }}>
           {r.cover?.thumb && <img src={r.cover.thumb} alt="" />}
@@ -50,17 +55,14 @@ function TripInvites({ rows, setRows }) {
 
 function Requests() {
   const auth = useAuth()
-  const [rows, setRows] = useState([])
+  const rows = auth.social.joins
   const [busy, setBusy] = useState(null)
-  useEffect(() => {
-    acct.requestsForMyTrips().then(setRows).catch(() => {})
-  }, [])
   if (!rows.length) return null
   async function answer(r, ok) {
     setBusy(r.id)
     try {
       await acct.respondTripRequest(r.id, ok)
-      setRows((x) => x.filter((y) => y.id !== r.id))
+      await auth.reloadSocial()
       auth.refresh()
     } finally {
       setBusy(null)
@@ -111,41 +113,71 @@ function useMe() {
   return { auth, meta, p, name, photo: meta.avatar_url }
 }
 
-// People who share at least one trip with you (from the trip lists), with the trips you share.
-function useFriends() {
+// Friend requests to answer. An accepted one stays on screen as "You're friends now".
+function FriendRequests() {
   const auth = useAuth()
-  return useMemo(() => {
-    const map = new Map()
-    for (const t of trips) {
-      const me = auth.memberOf(t.id)
-      if (!me) continue
-      for (const person of t.participants || []) {
-        if (person.id === me) continue
-        const f = map.get(person.id) || { ...person, trips: [] }
-        f.trips.push(t.title || t.id)
-        map.set(person.id, f)
-      }
+  const waiting = auth.social.friends.filter((f) => f.relation === 'in')
+  const [accepted, setAccepted] = useState([])
+  const rows = [...accepted, ...waiting.filter((w) => !accepted.some((a) => a.username === w.username))]
+  if (!rows.length) return null
+  return (
+    <>
+      <p className="prof-sec prof-sec--n">
+        Friend requests {waiting.length > 0 && <span className="badge badge--inline">{waiting.length}</span>}
+      </p>
+      <div className="prof-list">
+        {rows.map((p) => (
+          <RequestCard key={p.username} p={p} onAnswered={(who, r) => r === 'friend' && setAccepted((x) => [...x, who])} />
+        ))}
+      </div>
+    </>
+  )
+}
+
+// People on my trips who aren't friends here yet: with an account (tap to add) or without one.
+function useTripMates(friends) {
+  const auth = useAuth()
+  const [names, setNames] = useState(null) // { tripId: { memberId: username } }
+  const mine = trips.filter((t) => auth.canSee(t.id))
+  const key = mine.map((t) => t.id).join()
+  useEffect(() => {
+    let live = true
+    Promise.all(mine.map((t) => acct.tripMemberUsernames(t.id).then((rows) => [t.id, Object.fromEntries(rows.map((r) => [r.member_id, r.username]))])))
+      .then((x) => live && setNames(Object.fromEntries(x)))
+      .catch(() => {})
+    return () => {
+      live = false
     }
-    return [...map.values()]
-  }, [auth])
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => {
+    if (!names) return []
+    const known = new Set(friends.map((f) => f.username))
+    const map = new Map()
+    for (const t of mine)
+      for (const person of t.participants || []) {
+        if (person.id === auth.memberOf(t.id)) continue
+        const username = names[t.id]?.[person.id] || map.get(person.id)?.username
+        map.set(person.id, { ...person, username, trips: [...(map.get(person.id)?.trips || []), t.title || t.id] })
+      }
+    return [...map.values()].filter((m) => !known.has(m.username))
+  }, [names, friends, key]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export default function Profile() {
   const { auth, p, name, photo } = useMe()
-  const friends = useFriends()
+  const social = auth.social.friends
+  const friends = useMemo(() => social.filter((f) => f.relation === 'friend'), [social])
+  const mates = useTripMates(friends)
   const [board, setBoard] = useState(null)
-  const [invites, setInvites] = useState([])
   useEffect(() => {
     leaderboard(100).then(setBoard).catch(() => setBoard([]))
-    myInvites().then(setInvites).catch(() => {})
+    auth.reloadSocial()
   }, [])
   const mine = trips.filter((t) => auth.canSee(t.id))
   const next = mine.filter((t) => !isPast(t)).sort((a, b) => a.start.localeCompare(b.start))[0]
   const visited = p.countries || []
   const conts = new Set(countries.filter(([c]) => visited.includes(c)).map((c) => c[2]).filter((c) => c !== 'Antarctica')).size
   const pct = Math.min(1, visited.length / WORLD)
-  const first = (n) => (n || '').split(' ')[0].toLowerCase()
-  const countFor = (f) => board?.find((r) => first(r.display_name) === first(f.name))?.countries
 
   return (
     <main className="prof">
@@ -156,8 +188,17 @@ export default function Profile() {
             ‹
           </a>
           <span className="prof-top-r">
-          <a className={`prof-icon prof-bell${invites.length ? ' on' : ''}`} href="#/profile" onClick={(e) => { e.preventDefault(); document.getElementById('invites')?.scrollIntoView({ behavior: 'smooth' }) }} aria-label={invites.length ? `${invites.length} trip invites` : 'No new invites'}>
+          <a
+            className={`prof-icon prof-bell${auth.pending ? ' on' : ''}`}
+            href="#/profile"
+            onClick={(e) => {
+              e.preventDefault()
+              document.getElementById('waiting')?.scrollIntoView({ behavior: 'smooth' })
+            }}
+            aria-label={auth.pending ? `${auth.pending} waiting for you` : 'Nothing waiting for you'}
+          >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+            <Badge n={auth.pending} />
           </a>
           <a className="prof-icon" href="#/settings" aria-label="Settings">
             ⚙︎
@@ -181,8 +222,11 @@ export default function Profile() {
           </div>
         </div>
 
-        <TripInvites rows={invites} setRows={setInvites} />
-        <Requests />
+        <div id="waiting" className="prof-waiting">
+          <FriendRequests />
+          <TripInvites />
+          <Requests />
+        </div>
 
         <RankTile board={board} profile={p} href="#/leaderboard" />
 
@@ -201,25 +245,58 @@ export default function Profile() {
           </div>
         </div>
 
-        <p className="prof-sec">Friends</p>
+        <div className="prof-row">
+          <p className="prof-sec">Friends</p>
+          <a className="prof-find" href="#/friends">
+            <AddPersonIcon /> Find friends
+          </a>
+        </div>
         {friends.length ? (
           <div className="prof-friends">
             {friends.map((f) => (
-              <div key={f.id} className="prof-friend">
-                <span className="av av--md" style={{ background: avatarColor(f.id) }}>
-                  {f.initials}
-                </span>
+              <a key={f.username} className="prof-friend" href={`#/u/${encodeURIComponent(f.username)}`}>
+                <Face p={f} size={36} />
                 <span>
                   <b>
-                    {f.name.split(' ')[0]} {flag(f.country)}
+                    {firstName(f)} {flag(f.home_country)}
                   </b>
-                  <small>{countFor(f) != null ? `${countFor(f)} countries` : f.trips.join(', ')}</small>
+                  <small>{f.countries != null ? nCountries(f.countries) : `@${f.username}`}</small>
                 </span>
-              </div>
+              </a>
             ))}
           </div>
         ) : (
-          <p className="prof-empty">When you’re added to a trip, the people on it show up here.</p>
+          <p className="prof-empty">No friends yet. Search for someone by username to add them.</p>
+        )}
+
+        {mates.length > 0 && (
+          <>
+            <p className="prof-sec">Also on your trips</p>
+            <div className="prof-list">
+              {mates.map((m) => {
+                const p = { username: m.username, display_name: m.name, home_country: m.country }
+                return (
+                  <div key={m.id} className="fp-row">
+                    {m.username ? (
+                      <PersonLink p={p} sub={m.trips.join(', ')} />
+                    ) : (
+                      <span className="fp-link">
+                        <span className="av av--md" style={{ background: avatarColor(m.id) }}>
+                          {m.initials}
+                        </span>
+                        <span>
+                          <b>
+                            {m.name} {flag(m.country)}
+                          </b>
+                          <small>{m.trips.join(', ')} · not linked to an account yet</small>
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </>
         )}
 
         {!auth.user && <p className="prof-empty">Sign in to see your profile.</p>}
@@ -228,11 +305,30 @@ export default function Profile() {
   )
 }
 
-export function Settings() {
+const FLIGHT_CHOICES = [
+  ['everyone', 'Everyone', 'Anyone signed in to TripPlanner'],
+  ['friends', 'Friends', 'Only people you’re friends with'],
+  ['me', 'Only me', 'Hidden on your profile'],
+]
+
+// #/visibility: who sees your flights and countries.
+export function Visibility() {
   const { auth, p, name } = useMe()
-  const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
-  const google = (auth.user?.app_metadata?.providers || []).includes('google')
+  const [error, setError] = useState('')
+  const now = p.flights_visibility || 'friends'
+  async function pick(value) {
+    setBusy(true)
+    setError('')
+    try {
+      await setFlightsVisibility(value)
+      await auth.reloadProfile()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function togglePublic() {
     setBusy(true)
     try {
@@ -242,6 +338,49 @@ export function Settings() {
       setBusy(false)
     }
   }
+  return (
+    <main className="prof-page">
+      <a className="back-link" href="#/settings">
+        ‹ Settings
+      </a>
+      <h1 className="prof-title">Privacy</h1>
+      <p className="prof-sec">Who can see my flights</p>
+      <div className="prof-list" role="radiogroup" aria-label="Who can see my flights">
+        {FLIGHT_CHOICES.map(([v, label, sub]) => (
+          <button key={v} type="button" role="radio" aria-checked={now === v} disabled={busy} onClick={() => now !== v && pick(v)}>
+            <span>
+              {label}
+              <small>{sub}</small>
+            </span>
+            <span className={`prof-radio${now === v ? ' on' : ''}`} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      <p className="prof-empty">
+        Others only see routes and totals. Dates, flight numbers and upcoming flights always stay private. A flight saved without a date counts as already flown.
+      </p>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="prof-sec">Countries</p>
+      <div className="prof-list">
+        <button type="button" role="switch" aria-checked={p.show_on_leaderboard !== false} onClick={togglePublic} disabled={busy}>
+          <span>
+            Show me on the leaderboard<small>Your countries show on your profile too</small>
+          </span>
+          <span className={`prof-switch${p.show_on_leaderboard !== false ? ' on' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+    </main>
+  )
+}
+
+export function Settings() {
+  const { auth, p, name } = useMe()
+  const [confirm, setConfirm] = useState(false)
+  const google = (auth.user?.app_metadata?.providers || []).includes('google')
   const email = auth.user?.email || ''
   return (
     <main className="prof-page">
@@ -278,10 +417,12 @@ export function Settings() {
       </div>
       <p className="prof-sec">Privacy</p>
       <div className="prof-list">
-        <button type="button" role="switch" aria-checked={p.show_on_leaderboard !== false} onClick={togglePublic} disabled={busy}>
-          <span>Show me on the leaderboard</span>
-          <span className={`prof-switch${p.show_on_leaderboard !== false ? ' on' : ''}`} aria-hidden="true" />
-        </button>
+        <a href="#/visibility">
+          <span>
+            Who can see your profile<small>Flights: {FLIGHT_CHOICES.find((c) => c[0] === (p.flights_visibility || 'friends'))[1].toLowerCase()}</small>
+          </span>
+          <i>›</i>
+        </a>
         <a href="#/password">
           <span>
             Password<small>{google ? 'Add one to also sign in with email' : 'Change your password'}</small>

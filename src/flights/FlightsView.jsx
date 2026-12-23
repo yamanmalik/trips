@@ -51,18 +51,20 @@ export function flightStats(flights) {
   return { legs, miles, hours, airports: airportsSeen, longest, topRoute: topCount >= 2 ? topRoute.split('-') : null, topCount }
 }
 
-export default function FlightsView({ map, preview }) {
-  const [flights, setFlights] = useState(preview || null)
+// `theirs` ([{ id, origin, dest }]) shows someone else's flights: the map and totals only.
+export default function FlightsView({ map, theirs, first }) {
+  const [own, setFlights] = useState(null)
+  const flights = theirs || own
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const close = useCallback(() => setEditing(null), [])
   useEffect(() => {
-    if (preview) return
+    if (theirs) return
     listFlights()
       .then(setFlights)
       .catch((e) => setError(e.message))
-  }, [preview])
+  }, [theirs])
 
   const st = useMemo(() => flightStats(flights || []), [flights])
   const laps = st.miles / EARTH_AROUND_MI
@@ -107,7 +109,7 @@ export default function FlightsView({ map, preview }) {
         <div className="wmap-legend">
           <span>
             <i style={{ background: '#e9b44c' }} />
-            Your flights
+            {theirs ? 'Flights' : 'Your flights'}
           </span>
           <span>
             <i style={{ background: '#f4d38a', borderRadius: '50%' }} />
@@ -118,7 +120,8 @@ export default function FlightsView({ map, preview }) {
 
       {error ? <p className="notice">Couldn’t load your flights: {error}</p> : null}
 
-      {flights && st.legs.length === 0 ? (
+      {theirs && st.legs.length === 0 ? <p className="prof-empty">{first} hasn’t logged any flights yet.</p> : null}
+      {!theirs && flights && st.legs.length === 0 ? (
         <button type="button" className="wmap-top fl-start" onClick={() => setEditing({})}>
           <span>
             Start your flight log
@@ -178,6 +181,7 @@ export default function FlightsView({ map, preview }) {
             </div>
           ) : null}
 
+          {theirs ? null : (
           <div className="fl-list">
             <div className="fl-list-h">
               Your flights
@@ -198,10 +202,11 @@ export default function FlightsView({ map, preview }) {
               </button>
             ))}
           </div>
+          )}
         </div>
       ) : null}
 
-      {flights ? (
+      {!theirs && flights ? (
         <button type="button" className="fl-add" onClick={() => setEditing({})}>
           ✈︎ Add a flight
         </button>

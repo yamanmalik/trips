@@ -21,6 +21,8 @@ export default function Privacy() {
       <h2>Who can see it</h2>
       <ul>
         <li>The leaderboard is public. If you opt in, it shows your display name, your home country’s flag and the countries you picked. It never shows your email. You can opt out at any time.</li>
+        <li>People who are signed in can find you by name or username and open your profile. It shows your name, username and home flag, plus your countries if you’re on the leaderboard.</li>
+        <li>If you log flights, only your friends can see your routes and totals on your profile, unless you change that under Settings. Nobody else ever sees the dates, flight numbers or upcoming flights.</li>
         <li>Expenses for a trip are visible only to people on that trip.</li>
         <li>The trip owner can see the name and email of people who sign in, to link them to the right trip.</li>
         <li>Data is stored with Supabase (database and sign-in). Sign-in emails are sent through Resend. Exchange rates come from the free Frankfurter service, which receives no personal data.</li>
@@ -31,7 +33,7 @@ export default function Privacy() {
         Open the account menu and choose Delete account. That removes your sign-in, profile and countries straight away. If
         you have shared expenses on a trip, ask the trip owner, Yaman Malik, to remove them first.
       </p>
-      <p style={{ marginTop: 24, color: 'var(--muted)', fontSize: 14 }}>Last updated December 20, 2026.</p>
+      <p style={{ marginTop: 24, color: 'var(--muted)', fontSize: 14 }}>Last updated December 22, 2026.</p>
     </main>
   )
 }

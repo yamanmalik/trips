@@ -5,12 +5,14 @@ import { AvatarStack } from '../components/Avatar.jsx'
 import { Chevron, Globe } from '../components/Icons.jsx'
 import { useAuth } from '../auth.jsx'
 import { AccountButton } from '../components/SignIn.jsx'
-import { leaderboard, myTripRequests, requestsForMyTrips } from '../accounts/api.js'
+import { leaderboard, myTripRequests } from '../accounts/api.js'
+import { firstName } from '../accounts/friends.js'
+import { AddPersonIcon } from '../components/Friends.jsx'
 import Login from './Login.jsx'
 import RankTile from '../components/RankTile.jsx'
 import TravelMap from '../components/TravelMap.jsx'
 import BalanceCard from '../components/BalanceCard.jsx'
-import { listItineraries, myInvites } from '../itineraries/api.js'
+import { listItineraries } from '../itineraries/api.js'
 import { isPastTrip, rangeLabel, nightsBetween, todayIso } from '../itineraries/plan.js'
 import { flag } from '../data/countries.js'
 
@@ -41,18 +43,16 @@ export default function Home() {
   const auth = useAuth()
   const [board, setBoard] = useState(null)
   const [requested, setRequested] = useState({})
-  const [inbox, setInbox] = useState([])
   const [made, setMade] = useState([])
-  const [invites, setInvites] = useState([])
+  const { invites, joins: inbox } = auth.social
+  const asks = auth.social.friends.filter((f) => f.relation === 'in')
   useEffect(() => {
     if (auth.status !== 'ready') return
     listItineraries().then(setMade).catch(() => {})
-    myInvites().then(setInvites).catch(() => {})
     leaderboard(100).then(setBoard).catch(() => setBoard([]))
     myTripRequests()
       .then((rows) => setRequested(Object.fromEntries(rows.map((r) => [r.trip_id, r.status]))))
       .catch(() => {})
-    requestsForMyTrips().then(setInbox).catch(() => {})
   }, [auth.status])
 
   if (auth.status === 'signedOut') return <Login />
@@ -92,6 +92,18 @@ export default function Home() {
       <div className="home2-body">
         {auth.status === 'error' && <p className="notice">Couldn’t load your trips: {auth.error}</p>}
 
+        {asks.length > 0 && (
+          <a className="inbox-banner" href="#/profile">
+            <b>
+              {asks.length === 1
+                ? `${firstName(asks[0])} wants to be friends`
+                : asks.length === 2
+                  ? `${firstName(asks[0])} and ${firstName(asks[1])} want to be friends`
+                  : `${asks.length} friend requests`}
+            </b>
+            <span>Review ›</span>
+          </a>
+        )}
         {inbox.length > 0 && (
           <a className="inbox-banner" href="#/profile">
             <b>{inbox.length === 1 ? `${inbox[0].display_name.split(' ')[0]} wants to join ${trips.find((t) => t.id === inbox[0].trip_id)?.title || 'a trip'}` : `${inbox.length} people want to join your trips`}</b>
@@ -141,6 +153,19 @@ export default function Home() {
           </span>
           <Chevron />
         </a>
+
+        {ready && auth.user && (
+          <a className="soon-tile soon-tile--live" href="#/friends">
+            <span className="soon-icon" aria-hidden="true">
+              <AddPersonIcon />
+            </span>
+            <span className="mini-main">
+              <strong>Find friends</strong>
+              <span>Search by username</span>
+            </span>
+            <Chevron />
+          </a>
+        )}
 
         {ready && auth.user && <BalanceCard trips={mine} upcoming={upcoming} />}
 

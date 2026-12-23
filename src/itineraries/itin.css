@@ -181,7 +181,6 @@
 /* ---------- Profile invites ---------- */
 .prof-top-r { display: flex; gap: 8px; }
 .prof-bell { position: relative; }
-.prof-bell.on::after { content: ''; position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .tinv { position: relative; overflow: hidden; border-radius: 18px; min-height: 170px; display: flex; align-items: flex-end; border: 1px solid #4a3a16; }
 .tinv > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tinv-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 12, 17, 0.1), rgba(10, 12, 17, 0.92)); }

@@ -97,7 +97,7 @@ export async function loadProfile() {
   const { data: u } = await supabase.auth.getUser()
   if (!u.user) return null
   const [profile, visited] = await Promise.all([
-    supabase.from('profiles').select('username, display_name, home_country, show_on_leaderboard, onboarded_at').eq('id', u.user.id).maybeSingle(),
+    supabase.from('profiles').select('username, display_name, home_country, show_on_leaderboard, flights_visibility, onboarded_at').eq('id', u.user.id).maybeSingle(),
     supabase.from('visited').select('country').eq('user_id', u.user.id),
   ])
   return { ...(check(profile) || {}), countries: check(visited).map((r) => r.country) }

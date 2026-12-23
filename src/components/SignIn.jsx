@@ -59,8 +59,17 @@ export function SignInButton() {
   )
 }
 
+// The small red count on your circle and the bell.
+export function Badge({ n }) {
+  return n > 0 ? (
+    <span className="badge" aria-hidden="true">
+      {n > 9 ? '9+' : n}
+    </span>
+  ) : null
+}
+
 export function AccountButton() {
-  const { user, profile } = useAuth()
+  const { user, profile, pending } = useAuth()
   if (!user) return null
   const meta = user.user_metadata || {}
   const name = profile?.display_name || meta.full_name || meta.name || user.email
@@ -71,7 +80,7 @@ export function AccountButton() {
     .join('')
     .toUpperCase()
   return (
-    <a className="acct" href="#/profile" aria-label="Your profile">
+    <a className="acct" href="#/profile" aria-label={pending ? `Your profile, ${pending} waiting for you` : 'Your profile'}>
       {meta.avatar_url ? (
         <img src={meta.avatar_url} alt="" referrerPolicy="no-referrer" />
       ) : (
@@ -80,6 +89,7 @@ export function AccountButton() {
         </span>
       )}
       {name.split(' ')[0]}
+      <Badge n={pending} />
     </a>
   )
 }

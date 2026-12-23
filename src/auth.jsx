@@ -3,7 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { trips } from './data/trips.js'
 import * as api from './expenses/api.js'
-import { loadProfile } from './accounts/api.js'
+import { loadProfile, requestsForMyTrips } from './accounts/api.js'
+import { myFriends } from './accounts/friends.js'
+import { myInvites } from './itineraries/api.js'
+
+const NO_SOCIAL = { friends: [], invites: [], joins: [] }
 
 export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -20,6 +24,8 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined)
   const [info, setInfo] = useState({ status: 'loading', mine: {}, admin: false })
   const [profile, setProfile] = useState(undefined)
+  // Friends and requests, trip invites, and people asking to join my trips. These feed the badge.
+  const [social, setSocial] = useState(NO_SOCIAL)
   // True after a password-reset link: the page asks for a new password first.
   const [recovery, setRecovery] = useState(false)
 
@@ -51,6 +57,22 @@ export function AuthProvider({ children }) {
     }
   }, [session?.user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const uid = session?.user?.id
+  const reloadSocial = useCallback(async () => {
+    if (!uid) return setSocial(NO_SOCIAL)
+    // Each list keeps its last value if its own request fails.
+    const [friends, invites, joins] = await Promise.all([myFriends, myInvites, requestsForMyTrips].map((f) => f().catch(() => null)))
+    setSocial((x) => ({ friends: friends || x.friends, invites: invites || x.invites, joins: joins || x.joins }))
+  }, [uid])
+  // On sign-in, and whenever the page comes back into view, so new requests show up.
+  useEffect(() => {
+    setSocial(NO_SOCIAL)
+    reloadSocial()
+    const onShow = () => document.visibilityState === 'visible' && reloadSocial()
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [reloadSocial])
+
   useEffect(() => {
     if (session === null) {
       setInfo({ status: 'signedOut', mine: {}, admin: false })
@@ -77,6 +99,9 @@ export function AuthProvider({ children }) {
     needsUsername: !!user && info.status === 'ready' && !!profile && !profile.username,
     // Signed in but hasn't picked a home country and countries yet.
     needsOnboarding: !!user && info.status === 'ready' && profile !== undefined && !profile?.onboarded_at,
+    social,
+    reloadSocial,
+    pending: social.friends.filter((f) => f.relation === 'in').length + social.invites.length + social.joins.length,
     reloadProfile: async () => setProfile(await loadProfile()),
     recovery,
     setRecovery,

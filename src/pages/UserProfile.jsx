@@ -1,21 +1,37 @@
 import { useEffect, useState } from 'react'
 import { publicProfile } from '../accounts/api.js'
+import { firstName, nCountries } from '../accounts/friends.js'
 import { avatarColor } from '../components/Avatar.jsx'
-import { countries, flag } from '../data/countries.js'
+import { FriendButton } from '../components/Friends.jsx'
+import TravelMap from '../components/TravelMap.jsx'
+import { flag } from '../data/countries.js'
 import { asset } from '../lib.js'
 
-// Someone else's profile: #/u/<username>
+// Someone else's profile: #/u/<username>. Their map, their flights (friends only
+// unless they chose otherwise) and the friend request button.
 export default function UserProfile({ username }) {
   const [p, setP] = useState(undefined)
+  const [error, setError] = useState('')
   useEffect(() => {
-    publicProfile(username).then(setP).catch(() => setP(null))
+    let live = true
+    setP(undefined)
+    setError('')
+    publicProfile(username)
+      .then((r) => live && setP(r))
+      .catch((e) => live && setError(e.message))
+    return () => {
+      live = false
+    }
   }, [username])
+  // The request changed how we stand: ask again what we may see.
+  const onRelation = (relation) => {
+    setP((x) => ({ ...x, relation }))
+    publicProfile(username).then((r) => r && setP(r)).catch(() => {})
+  }
   if (p?.is_me) {
     window.location.replace('#/profile')
     return null
   }
-  const codes = p?.codes || []
-  const conts = new Set(countries.filter(([c]) => codes.includes(c)).map((c) => c[2]).filter((c) => c !== 'Antarctica')).size
   const name = p?.display_name || p?.username || ''
   return (
     <main className="prof">
@@ -28,7 +44,9 @@ export default function UserProfile({ username }) {
         </div>
       </div>
       <div className="prof-body">
-        {p === undefined ? (
+        {error ? (
+          <p className="notice">Couldn’t load this profile: {error}</p>
+        ) : p === undefined ? (
           <p className="prof-empty">Loading…</p>
         ) : !p ? (
           <p className="prof-empty">No one has the username @{username}.</p>
@@ -51,21 +69,16 @@ export default function UserProfile({ username }) {
                 </h1>
                 <p>
                   @{p.username}
-                  {p.countries != null ? ` · ${p.countries} countries · ${conts} continents` : ''}
+                  {p.countries != null ? ` · ${nCountries(p.countries)}` : ''}
                 </p>
               </div>
             </div>
-            {codes.length > 0 && (
-              <>
-                <p className="prof-sec">Been to</p>
-                <div className="prof-flagwall">
-                  {codes.map((c) => (
-                    <span key={c}>{flag(c)}</span>
-                  ))}
-                </div>
-              </>
-            )}
-            {p.countries == null && <p className="prof-empty">{name.split(' ')[0]} keeps their countries private.</p>}
+            <FriendButton p={p} relation={p.relation} onChange={onRelation} />
+            <TravelMap
+              visited={p.codes || []}
+              home={p.home_country}
+              person={{ username: p.username, first: firstName(p), countriesPrivate: p.countries == null, flights: p.flights }}
+            />
           </>
         )}
       </div>
