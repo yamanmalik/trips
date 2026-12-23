@@ -308,7 +308,7 @@ test('trips anyone can make: nights rule, invites, plans after accept', async ()
   assert.equal((await as('abeer', `select count(*)::int n from itineraries`))[0].n, 0)
 })
 
-test('friends: request, accept, decline quietly, cancel, remove', async () => {
+test('friends: request, accept, decline, cancel, remove', async () => {
   const rel = async (me, other) => (await as(me, `select relation from public_profile($1)`, [other]))[0].relation
   const inbox = async (me) => (await as(me, `select username from my_friends() where relation = 'in'`)).map((r) => r.username)
   await db.exec('delete from friendships')
@@ -326,12 +326,13 @@ test('friends: request, accept, decline quietly, cancel, remove', async () => {
   await assert.rejects(as('mohib', `select respond_friend_request('abeer.t', true)`), /no longer/)
   await assert.rejects(as('yaman', `select respond_friend_request('mohib.t', true)`), /no longer/)
   assert.equal((await as('abeer', `select remove_friend('mohib.t') r`))[0].r, 'in') // can't delete a request to me
-  // Decline: gone for Abeer, still "sent" for Mohib, and asking again doesn't bother her.
+  // Decline: gone on both sides, and he can't ask again for a week.
   assert.equal((await as('abeer', `select respond_friend_request('mohib.t', false) r`))[0].r, 'none')
-  assert.deepEqual([await rel('mohib', 'abeer.t'), await inbox('abeer')], ['out', []])
-  assert.equal((await as('mohib', `select remove_friend('abeer.t') r`))[0].r, 'none')
-  assert.equal((await as('mohib', `select send_friend_request('abeer.t') r`))[0].r, 'out')
-  assert.deepEqual(await inbox('abeer'), [])
+  assert.deepEqual([await rel('mohib', 'abeer.t'), await rel('abeer', 'mohib.t'), await inbox('abeer')], ['none', 'none', []])
+  assert.deepEqual(await as('mohib', 'select * from my_friends()'), [])
+  await assert.rejects(as('mohib', `select send_friend_request('abeer.t')`), /declined your last request/)
+  await as('mohib', `select remove_friend('abeer.t')`) // doesn't clear the wait
+  await assert.rejects(as('mohib', `select send_friend_request('abeer.t')`), /declined your last request/)
   // A week later it counts again.
   await db.exec(`update friendships set decided_at = now() - interval '8 days'`)
   await as('mohib', `select send_friend_request('abeer.t')`)

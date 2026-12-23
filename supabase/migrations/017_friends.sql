@@ -2,8 +2,8 @@
 -- and see a friend's flights on their profile.
 --  * One row per pair of people. Everything goes through the functions below; the
 --    table itself can't be read or written from the site.
---  * Declining is quiet: the person who asked still sees "Request sent", and asking
---    again within a week doesn't bother the other person.
+--  * When someone declines, the request goes away for both people. The person who asked
+--    can ask again a week later, not before.
 --  * Flights are for friends only unless someone changes it. Other people only ever
 --    get the two airports: never dates, flight
 --    numbers, or flights dated today or later.
@@ -14,7 +14,6 @@ create table if not exists public.friendships (
   b            uuid not null references auth.users (id) on delete cascade,
   requested_by uuid not null,
   status       text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
-  withdrawn    boolean not null default false,   -- a declined request its sender has since cancelled
   created_at   timestamptz not null default now(),
   decided_at   timestamptz,
   primary key (a, b),
@@ -52,9 +51,9 @@ returns text language sql stable security definer set search_path = '' as $$
     else coalesce((
       select case
         when f.status = 'accepted' then 'friend'
-        when f.requested_by = auth.uid() then case when f.withdrawn then 'none' else 'out' end
-        when f.status = 'pending' then 'in'
-        else 'none' end
+        when f.status = 'declined' then 'none'
+        when f.requested_by = auth.uid() then 'out'
+        else 'in' end
       from public.friendships f
       where f.a = least(p_other, auth.uid()) and f.b = greatest(p_other, auth.uid())), 'none')
   end
@@ -90,12 +89,11 @@ begin
   if f.status = 'pending' and f.requested_by = v_to then          -- they had already asked: that's a yes
     update public.friendships set status = 'accepted', decided_at = now() where a = f.a and b = f.b;
   elsif f.status = 'declined' then
-    if f.requested_by = v_to or f.decided_at < now() - interval '7 days' then
-      update public.friendships set status = 'pending', requested_by = v_me, withdrawn = false, created_at = now(), decided_at = null
-       where a = f.a and b = f.b;
-    else
-      update public.friendships set withdrawn = false where a = f.a and b = f.b;
+    if f.requested_by = v_me and f.decided_at > now() - interval '7 days' then
+      raise exception 'They declined your last request. You can ask again a week after that.';
     end if;
+    update public.friendships set status = 'pending', requested_by = v_me, created_at = now(), decided_at = null
+     where a = f.a and b = f.b;
   end if;
 
   if (select count(*) from public.friendships where requested_by = v_me and status = 'pending') > 100 then
@@ -128,8 +126,6 @@ begin
   delete from public.friendships
    where a = least(v_me, v_to) and b = greatest(v_me, v_to)
      and (status = 'accepted' or (status = 'pending' and requested_by = v_me));
-  update public.friendships set withdrawn = true
-   where a = least(v_me, v_to) and b = greatest(v_me, v_to) and status = 'declined' and requested_by = v_me;
   return public.friend_relation(v_to);
 end $$;
 
