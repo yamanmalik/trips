@@ -31,7 +31,7 @@ export default function Privacy() {
       <h2>Deleting your data</h2>
       <p>
         Open the account menu and choose Delete account. That removes your sign-in, profile and countries straight away. If
-        you have shared expenses on a trip, ask the trip owner, Yaman Malik, to remove them first.
+        you have shared expenses on a trip, ask whoever made the trip to remove them first.
       </p>
       <p style={{ marginTop: 24, color: 'var(--muted)', fontSize: 14 }}>Last updated December 22, 2026.</p>
     </main>

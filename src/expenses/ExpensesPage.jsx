@@ -4,6 +4,7 @@ import { useTripUsernames, ProfileLink } from '../components/ProfileLink.jsx'
 import { Chevron } from '../components/Icons.jsx'
 import * as api from './api.js'
 import { useAuth } from '../auth.jsx'
+import { splitMembers, tripHref } from '../itineraries/expenses.js'
 import { SignInButton } from '../components/SignIn.jsx'
 import { computeBalances, convertMinor, fetchRates, formatMoney, simplifyDebts, CURRENCIES } from './money.js'
 import ExpenseSheet, { PaymentSheet } from './ExpenseSheet.jsx'
@@ -12,7 +13,8 @@ import { CategoryIcon, GoogleLogo, Seg, Spinner, categoryOf, fmtDate } from './u
 const person = (m) => m && { id: m.member_id, name: m.name, initials: m.initials }
 const first = (name = '') => name.split(' ')[0]
 
-export default function ExpensesPage({ trip, invite }) {
+// onInvite: set for trips people made, where inviting is the trip's own invite.
+export default function ExpensesPage({ trip, invite, onInvite }) {
   const auth = useAuth()
   const session = auth.session
   const user = auth.user
@@ -51,12 +53,12 @@ export default function ExpensesPage({ trip, invite }) {
   else if (state.status === 'error') body = <Problem message={state.error} onRetry={load} user={user} />
   else if (state.status === 'claim') body = <Claim trip={trip} code={invite} user={user} onDone={async () => { await auth.refresh(); await load() }} />
   else if (state.status === 'outsider') body = <Outsider trip={trip} user={user} />
-  else body = <Dashboard trip={trip} data={state} admin={admin} user={user} reload={load} />
+  else body = <Dashboard trip={trip} data={state} admin={admin} user={user} reload={load} onInvite={onInvite} />
 
   return (
     <main className="xp">
       <header className="xp-top">
-        <a className="xp-back" href={`#/${trip.id}`}>
+        <a className="xp-back" href={tripHref(trip)}>
           <svg width="10" height="17" viewBox="0 0 10 17" fill="none" aria-hidden="true">
             <path d="M8.5 1.5 1.5 8.5 8.5 15.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -212,7 +214,7 @@ function useRates(base) {
   return rates
 }
 
-function Dashboard({ trip, data, admin, user, reload }) {
+function Dashboard({ trip, data, admin, user, reload, onInvite }) {
   const { group, members, expenses, me } = data
   const base = group.base_currency
   const rates = useRates(base)
@@ -326,18 +328,19 @@ function Dashboard({ trip, data, admin, user, reload }) {
             name={name}
             show={show}
             handles={handles}
+            made={trip.made}
             onRecord={(s) => setSheet({ kind: 'payment', suggestion: s })}
           />
         )}
       </section>
 
       <div className="xp-side-extra">
-          <InviteRow trip={trip} admin={admin} />
-          {admin && <People trip={trip} members={ordered} me={me} reload={reload} />}
+          {onInvite ? <InvitePeople onInvite={onInvite} /> : <InviteRow trip={trip} admin={admin} />}
+          {admin && !trip.made && <People trip={trip} members={ordered} me={me} reload={reload} />}
           <Who user={user} />
         </div>
 
-      {sheet?.kind === 'expense' && <ExpenseSheet {...sheetProps} expense={sheet.item} />}
+      {sheet?.kind === 'expense' && <ExpenseSheet {...sheetProps} members={splitMembers(trip, ordered, sheet.item)} expense={sheet.item} />}
       {sheet?.kind === 'payment' && <PaymentSheet {...sheetProps} payment={sheet.item} suggestion={sheet.suggestion} />}
     </div>
   )
@@ -427,7 +430,7 @@ function ExpenseRow({ e, me, name, onOpen }) {
   )
 }
 
-function Balances({ members, balances, settle, me, name, show, onRecord, handles = {} }) {
+function Balances({ members, balances, settle, me, name, show, onRecord, handles = {}, made }) {
   return (
     <>
       <section className="group-wrap">
@@ -440,7 +443,7 @@ function Balances({ members, balances, settle, me, name, show, onRecord, handles
                 <Avatar person={person(m)} size="lg" />
                 <span className="row-main xp-row-main">
                   <strong>{m.member_id === me.member_id ? `${first(m.name)} (you)` : m.name}</strong>
-                  <span className="row-sub">{m.user_id ? (v > 0 ? 'gets back' : v < 0 ? 'owes' : 'settled up') : 'hasn’t joined yet'}</span>
+                  <span className="row-sub">{m.user_id ? (v > 0 ? 'gets back' : v < 0 ? 'owes' : 'settled up') : made ? 'left the trip' : 'hasn’t joined yet'}</span>
                 </span>
                 <span className={`xp-amt ${v > 0 ? 'is-pos' : v < 0 ? 'is-neg' : ''}`}>{v ? show(Math.abs(v)) : '—'}</span>
               </ProfileLink>
@@ -473,6 +476,21 @@ function Balances({ members, balances, settle, me, name, show, onRecord, handles
         <p className="group-note">The fewest payments that settle everyone. Record one once the money is sent.</p>
       </section>
     </>
+  )
+}
+
+function InvitePeople({ onInvite }) {
+  return (
+    <section className="group-wrap">
+      <h2 className="group-label">Invite</h2>
+      <div className="group">
+        <button type="button" className="row xp-row" onClick={onInvite}>
+          <span className="row-main">Invite people to this trip</span>
+          <Chevron />
+        </button>
+      </div>
+      <p className="group-note">Anyone who accepts can add expenses and be split with.</p>
+    </section>
   )
 }
 

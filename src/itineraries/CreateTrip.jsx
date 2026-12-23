@@ -1,5 +1,5 @@
-// Make a trip in four steps: country, cities in order, dates (1 night minimum per city),
-// then airports in and out. The cover photo comes from Pexels for the first city.
+// Make a trip in five steps: country, cities in order, dates (1 night minimum per city),
+// airports in and out, then whether to track expenses. The cover photo comes from Pexels for the first city.
 import { useEffect, useMemo, useState } from 'react'
 import { countryName, flag, searchCountries } from '../data/countries.js'
 import { searchAirports } from '../flights/FlightsView.jsx'
@@ -10,7 +10,7 @@ import { CITY, airportsFor, searchCities } from './places.js'
 
 const BY_CODE = new Map(airports.map((a) => [a[0], a]))
 const POPULAR = ['JP', 'IT', 'FR', 'ES', 'TR', 'GB', 'CN', 'MA', 'AE', 'PT', 'GR', 'MX']
-const STEPS = ['Country', 'Cities', 'Dates', 'Airports']
+const STEPS = ['Country', 'Cities', 'Dates', 'Airports', 'Expenses']
 
 export default function CreateTrip({ draft = {} }) {
   const [step, setStep] = useState(draft.step || 0)
@@ -24,6 +24,7 @@ export default function CreateTrip({ draft = {} }) {
   const [flyIn, setFlyIn] = useState('')
   const [flyOut, setFlyOut] = useState('')
   const [home, setHome] = useState(draft.home || '')
+  const [expenses, setExpenses] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -50,7 +51,7 @@ export default function CreateTrip({ draft = {} }) {
           ? 'Trips can be up to 120 nights'
           : nightsProblem(cities, start, end)
 
-  const canNext = [!!country, cities.length > 0, !dateProblem && title.trim().length > 0, notFlying || (!!flyIn && !!flyOut)][step]
+  const canNext = [!!country, cities.length > 0, !dateProblem && title.trim().length > 0, notFlying || (!!flyIn && !!flyOut), true][step]
 
   function back() {
     if (step === 0) window.location.hash = '#/'
@@ -73,6 +74,7 @@ export default function CreateTrip({ draft = {} }) {
         fly_in: notFlying ? null : flyIn,
         fly_out: notFlying ? null : flyOut,
         home_airport: home || null,
+        expenses,
         cover: p ? { url: p.url, thumb: p.thumb, color: p.color, photographer: p.photographer, photographer_url: p.photographer_url, pexels_url: p.pexels_url } : null,
       })
       window.location.hash = `#/t/${id}`
@@ -88,12 +90,12 @@ export default function CreateTrip({ draft = {} }) {
         <button type="button" className="mk-back" onClick={back} aria-label={step ? 'Back' : 'Close'}>
           {step ? '‹' : '✕'}
         </button>
-        <div className="mk-dots" aria-label={`Step ${step + 1} of 4`}>
+        <div className="mk-dots" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => (
             <span key={s} className={i <= step ? 'on' : ''} />
           ))}
         </div>
-        <span className="mk-step">{step + 1}/4</span>
+        <span className="mk-step">{step + 1}/{STEPS.length}</span>
       </header>
 
       {step === 0 && <CountryStep value={country} onPick={(c) => { if (c !== country) { setCities([]); setFlyIn(''); setFlyOut('') } setCountry(c); setStep(1) }} />}
@@ -106,10 +108,11 @@ export default function CreateTrip({ draft = {} }) {
         />
       )}
       {step === 3 && <AirportsStep {...{ country, cities, notFlying, setNotFlying, flyIn, setFlyIn, flyOut, setFlyOut, home, setHome, past }} />}
+      {step === 4 && <ExpensesStep on={expenses} setOn={setExpenses} />}
 
       <footer className="mk-foot">
         {error && <p className="mk-err" role="alert">{error}</p>}
-        {step < 3 ? (
+        {step < STEPS.length - 1 ? (
           <button type="button" className="mk-go" disabled={!canNext} onClick={() => setStep(step + 1)}>
             {step === 2 && dateProblem && start && end ? dateProblem : 'Continue'}
           </button>
@@ -337,6 +340,25 @@ function AirportsStep({ country, cities, notFlying, setNotFlying, flyIn, setFlyI
           )}
         </>
       )}
+    </section>
+  )
+}
+
+function ExpensesStep({ on, setOn }) {
+  return (
+    <section className="mk-body">
+      <p className="kicker">Expenses</p>
+      <h1 className="mk-h">Splitting costs?</h1>
+      <label className="mk-toggle">
+        <span>
+          <b>Track expenses</b>
+          <small>Add what each person paid, split it any way, and see who owes whom.</small>
+        </span>
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+      </label>
+      <p className="mk-hint mk-hint--flat">
+        {on ? 'Everyone who accepts your invite is added to the expenses automatically.' : 'You can turn this on later from the trip’s ⋯ menu.'}
+      </p>
     </section>
   )
 }

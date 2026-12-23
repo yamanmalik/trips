@@ -8,13 +8,14 @@ function check({ data, error }) {
 }
 const rpc = async (fn, args) => check(await supabase.rpc(fn, args))
 
-const COLS = 'id, owner, title, country, start_date, end_date, stops, fly_in, fly_out, not_flying, cover, created_at'
+const COLS = 'id, owner, title, country, start_date, end_date, stops, fly_in, fly_out, not_flying, cover, expenses, created_at'
 export const listItineraries = async () => check(await supabase.from('itineraries').select(COLS).order('start_date'))
 export const getItinerary = async (id) => check(await supabase.from('itineraries').select(COLS).eq('id', id).maybeSingle())
 export const createItinerary = (p) => rpc('create_itinerary', { p })
 export const updateItinerary = (id, p) => rpc('update_itinerary', { p_id: id, p })
 export const deleteItinerary = (id) => rpc('delete_itinerary', { p_id: id })
 export const leaveItinerary = (id) => rpc('leave_itinerary', { p_id: id })
+export const setTripExpenses = (id, on) => rpc('set_itinerary_expenses', { p_id: id, p_on: on })
 export const itineraryPeople = (id) => rpc('itinerary_people', { p_id: id })
 export const findTravelers = (q) => rpc('find_travelers', { p_q: q })
 export const travelFriends = () => rpc('my_travel_friends')

@@ -14,6 +14,7 @@ import TravelMap from '../components/TravelMap.jsx'
 import BalanceCard from '../components/BalanceCard.jsx'
 import { listItineraries } from '../itineraries/api.js'
 import { isPastTrip, rangeLabel, nightsBetween, todayIso } from '../itineraries/plan.js'
+import { asExpenseTrip } from '../itineraries/expenses.js'
 import { flag } from '../data/countries.js'
 
 function MadeTrip({ t }) {
@@ -66,6 +67,11 @@ export default function Home() {
   const [next, ...later] = upcoming
   const madeUpcoming = made.filter((t) => !isPastTrip(t))
   const madePast = made.filter((t) => isPastTrip(t)).reverse()
+  // Made trips with expenses on join the balance card. It skips any I haven't accepted yet;
+  // only trips I'm surely on are offered as the next one to track.
+  const split = made.filter((t) => t.expenses)
+  const onIt = (t) => t.owner === auth.user?.id || auth.canSee(t.id)
+  const splitNext = [...upcoming, ...split.filter((t) => !isPastTrip(t) && onIt(t)).map(asExpenseTrip)].sort((a, b) => a.start.localeCompare(b.start))
   const p = auth.profile || {}
   const first = (p.display_name || auth.user?.user_metadata?.full_name || '').split(' ')[0]
 
@@ -167,7 +173,7 @@ export default function Home() {
           </a>
         )}
 
-        {ready && auth.user && <BalanceCard trips={mine} upcoming={upcoming} />}
+        {ready && auth.user && <BalanceCard trips={[...mine, ...split.map(asExpenseTrip)]} upcoming={splitNext} />}
 
         {auth.user && auth.profile && <TravelMap visited={p.countries || []} home={p.home_country} headClass="kicker kicker--muted" />}
 

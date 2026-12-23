@@ -3,6 +3,8 @@ import { asset } from '../lib.js'
 import { useAuth } from '../auth.jsx'
 import { loadGroup } from '../expenses/api.js'
 import { computeBalances, formatMoney, simplifyDebts } from '../expenses/money.js'
+import { tripHref } from '../itineraries/expenses.js'
+import { flag } from '../data/countries.js'
 
 const first = (name = '') => name.split(' ')[0]
 
@@ -69,7 +71,7 @@ export default function BalanceCard({ trips, upcoming }) {
                   <span>You’re all square. Add the first cost and it splits automatically.</span>
                 </span>
               </div>
-              <a className="bal-cta" href={`#/${next.id}/expenses`}>
+              <a className="bal-cta" href={`${tripHref(next)}/expenses`}>
                 Add an expense
               </a>
             </>
@@ -82,9 +84,9 @@ export default function BalanceCard({ trips, upcoming }) {
                   <span>Start one to track and split expenses with friends.</span>
                 </span>
               </div>
-              <span className="bal-cta bal-cta--quiet" aria-disabled="true">
-                Create a trip · coming soon
-              </span>
+              <a className="bal-cta" href="#/new">
+                Create a trip
+              </a>
             </>
           )}
         </div>
@@ -120,14 +122,18 @@ export default function BalanceCard({ trips, upcoming }) {
           </div>
         </div>
         {one ? (
-          <a className="bal-cta bal-cta--quiet" href={`#/${one.trip.id}/expenses`}>
+          <a className="bal-cta bal-cta--quiet" href={`${tripHref(one.trip)}/expenses`}>
             Open {one.trip.title} expenses
           </a>
         ) : (
           <div className="bal-rows">
             {rows.map((r) => (
-              <a key={r.trip.id} className="bal-row" href={`#/${r.trip.id}/expenses`}>
-                <img src={asset(r.trip.image)} alt="" loading="lazy" />
+              <a key={r.trip.id} className="bal-row" href={`${tripHref(r.trip)}/expenses`}>
+                {r.trip.made && !r.trip.thumb ? (
+                  <span className="mini-flag bal-flag">{flag(r.trip.country)}</span>
+                ) : (
+                  <img src={r.trip.thumb || asset(r.trip.image)} alt="" loading="lazy" />
+                )}
                 <span className="bal-nm">
                   {r.trip.title}
                   <small>{detail(r)}</small>

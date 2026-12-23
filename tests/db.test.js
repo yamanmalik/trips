@@ -384,3 +384,70 @@ test('people already on a trip together start as friends, once', async () => {
   await db.exec(sql)
   assert.equal(await pairs(), n - 1)
 })
+
+test('made trips: expenses only when chosen, and they follow the trip’s people', async () => {
+  const n = async (q, p) => (await db.query(q, p)).rows[0].n
+  const make = async (extra) => (await as('yaman', `select create_itinerary($1::jsonb) id`, [JSON.stringify({ title: 'Peru', country: 'PE', start_date: '2027-08-01', end_date: '2027-08-04', stops: [{ city: 'Lima', nights: 3 }], not_flying: true, ...extra })]))[0].id
+  const slot = (who) => 'u-' + U[who].id.replaceAll('-', '')
+  const exp = (trip_id, paid, shares) => JSON.stringify({ trip_id, description: 'Ceviche', currency: 'USD', fx_rate: 1, paid_by: slot(paid), amount_minor: shares.length * 1000, shares: shares.map((w) => ({ member_id: slot(w), amount_minor: 1000 })) })
+  const names = async (id) => (await db.query('select name from split_members where trip_id = $1 and user_id is not null order by name', [id])).rows.map((r) => r.name.split(' ')[0])
+  const groups = await n('select count(*)::int n from split_groups')
+  const before = await n('select count(*)::int n from split_members')
+
+  // Off: nothing in the expense tables, even as people join.
+  const off = await make({})
+  const join = async (who, id) => as(who, 'select join_itinerary_link($1)', [(await as('yaman', 'select itinerary_link($1) t', [id]))[0].t])
+  await join('abeer', off)
+  assert.equal(await n('select count(*)::int n from split_groups'), groups)
+  assert.equal(await n('select count(*)::int n from split_members'), before)
+
+  // On: the maker is in; an invite alone isn't enough; accepting is.
+  const id = await make({ expenses: true })
+  assert.equal((await as('yaman', 'select expenses from itineraries where id = $1', [id]))[0].expenses, true)
+  assert.deepEqual(await names(id), ['Yaman'])
+  await as('yaman', `select invite_to_itinerary($1, array['abeer.t'])`, [id])
+  assert.deepEqual(await names(id), ['Yaman'])
+  await denied(as('abeer', 'select split_save_expense($1)', [exp(id, 'abeer', ['abeer'])]))
+  await as('abeer', 'select respond_itinerary_invite($1, true)', [id])
+  await join('mohib', id)
+  assert.deepEqual(await names(id), ['Abeer', 'Mohib', 'Yaman'])
+  const [{ e }] = await as('abeer', 'select split_save_expense($1) e', [exp(id, 'abeer', ['yaman', 'abeer'])])
+  assert.equal((await as('mohib', 'select * from split_shares where trip_id = $1', [id])).length, 2)
+  await as('mohib', `select set_my_details('Moe', 'Mahmood', 'mohib.t')`)
+  assert.deepEqual(await names(id), ['Abeer', 'Moe', 'Yaman'])
+  await as('mohib', `select set_my_details('Mohib', 'Mahmood', 'mohib.t')`)
+
+  // Leaving: gone if no money was recorded, kept in the history (without access) if it was.
+  await as('mohib', 'select leave_itinerary($1)', [id])
+  await as('abeer', 'select leave_itinerary($1)', [id])
+  assert.equal(await n('select count(*)::int n from split_members where trip_id = $1', [id]), 2)
+  assert.deepEqual(await names(id), ['Yaman'])
+  assert.deepEqual(await as('abeer', 'select * from split_expenses where trip_id = $1', [id]), [])
+  // Signing in with the same name doesn't get anyone back in; a new invite does.
+  await as('abeer', 'select * from split_link_me()')
+  assert.deepEqual(await names(id), ['Yaman'])
+  await join('abeer', id)
+  assert.equal((await as('abeer', 'select * from split_expenses where trip_id = $1', [id])).length, 1)
+
+  // Only the maker switches it, and never off over recorded money.
+  await denied(as('abeer', 'select set_itinerary_expenses($1, false)', [id]))
+  await denied(as(null, 'select set_itinerary_expenses($1, true)', [id]))
+  await denied(as('abeer', 'select itin_split_add($1, $2)', [id, U.mohib.id]))
+  await denied(as('abeer', 'update itineraries set expenses = false'))
+  await assert.rejects(as('yaman', 'select set_itinerary_expenses($1, false)', [id]), /has expenses/)
+  await as('abeer', 'delete from split_expenses where id = $1', [e])
+  assert.equal((await as('yaman', 'select set_itinerary_expenses($1, false) v', [id]))[0].v, false)
+  assert.equal(await n('select count(*)::int n from split_groups'), groups)
+  // Turned on later, everyone already on the trip is in.
+  await as('yaman', 'select set_itinerary_expenses($1, true)', [id])
+  await as('yaman', 'select set_itinerary_expenses($1, true)', [id])
+  assert.deepEqual(await names(id), ['Abeer', 'Yaman'])
+
+  // Deleting the trip takes its expenses with it, and nothing else.
+  await as('yaman', 'select split_save_expense($1)', [exp(id, 'yaman', ['yaman', 'abeer'])])
+  await as('yaman', 'select delete_itinerary($1)', [id])
+  await as('yaman', 'select delete_itinerary($1)', [off])
+  assert.equal(await n('select count(*)::int n from split_groups'), groups)
+  assert.equal(await n('select count(*)::int n from split_members'), before)
+  assert.equal(await n('select count(*)::int n from split_expenses where trip_id = $1', [id]), 0)
+})

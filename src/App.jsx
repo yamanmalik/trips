@@ -19,13 +19,14 @@ import './itineraries/itin.css'
 const ExpensesPage = lazy(() => import('./expenses/ExpensesPage.jsx'))
 const CreateTrip = lazy(() => import('./itineraries/CreateTrip.jsx'))
 const ItinPage = lazy(() => import('./itineraries/ItinPage.jsx'))
+const ItinExpenses = lazy(() => import('./itineraries/ItinExpenses.jsx'))
 
 // Hash routing (#/china, #/china/expenses?invite=...) works on any static host.
 function parse() {
   const raw = window.location.hash.replace(/^#\/?/, '')
   const [path, query = ''] = raw.split('?')
-  const [id = '', view = ''] = path.split('/')
-  return { id, view, params: new URLSearchParams(query), key: path }
+  const [id = '', view = '', sub = ''] = path.split('/')
+  return { id, view, sub, params: new URLSearchParams(query), key: path }
 }
 
 function useRoute() {
@@ -77,7 +78,11 @@ function Routes({ linkError }) {
   else if (route.id === 'join') page = <Join token={route.params.get('k')} />
   else if (route.id === 'new' && auth.user) page = <Suspense fallback={<Spinner />}><CreateTrip /></Suspense>
   else if (route.id === 't' && route.view && auth.user && auth.status === 'ready')
-    page = <Suspense fallback={<Spinner />}><ItinPage key={route.view} id={route.view} /></Suspense>
+    page = (
+      <Suspense fallback={<Spinner />}>
+        {route.sub === 'expenses' ? <ItinExpenses key={route.view} id={route.view} /> : <ItinPage key={route.view} id={route.view} />}
+      </Suspense>
+    )
   else if (route.id === 't' && auth.user) page = <Spinner />
   else if (!trip) page = <Home />
   else if (auth.status === 'loading') page = <Spinner />

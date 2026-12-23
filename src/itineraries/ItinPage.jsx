@@ -9,6 +9,7 @@ import { KIND, KINDS, cityForDays, fmtDay, isPastTrip, rangeLabel, sortEntries, 
 import { HomeAirport } from './CreateTrip.jsx'
 import InviteSheet from './InviteSheet.jsx'
 import { Cover, Face } from './Face.jsx'
+import { Chevron } from '../components/Icons.jsx'
 
 function Credit({ cover }) {
   if (!cover?.photographer) return null
@@ -102,6 +103,17 @@ export default function ItinPage({ id }) {
 
       <div className="it-body">
         <Pass trip={trip} me={me} />
+
+        {trip.expenses && (
+          <a className="it-costs" href={`#/t/${trip.id}/expenses`}>
+            <span className="it-kind" aria-hidden="true">🧾</span>
+            <span>
+              <b>Expenses</b>
+              <small>Split costs and settle up</small>
+            </span>
+            <Chevron />
+          </a>
+        )}
 
         <div className="it-route">
           {trip.stops.map((s, i) => (
@@ -239,7 +251,7 @@ function Invited({ trip, owner, people, me, onDone }) {
         </div>
         {!trip.not_flying && <p className="it-muted">Flying into {trip.fly_in}, out of {trip.fly_out}.</p>}
         {!trip.not_flying && <HomeAirport value={home} onChange={setHome} label="Your home airport · optional" />}
-        <p className="it-lock">🔒 Day plans and expenses unlock after you accept.</p>
+        <p className="it-lock">🔒 Day plans{trip.expenses ? ' and expenses' : ''} unlock after you accept.</p>
         {err && <p className="mk-err">{err}</p>}
         {me ? (
           <div className="it-answer">
@@ -362,21 +374,50 @@ function CoverSheet({ trip, onClose, onSaved }) {
 function MoreSheet({ trip, me, isOwner, onClose, onChanged }) {
   const [confirm, setConfirm] = useState(false)
   const [home, setHome] = useState(me?.home_airport || '')
+  const [expenses, setExpenses] = useState(!!trip.expenses)
   const [busy, setBusy] = useState(false)
-  async function leave() {
+  const [err, setErr] = useState('')
+  async function run(fn) {
     setBusy(true)
-    if (isOwner) await api.deleteItinerary(trip.id)
-    else await api.leaveItinerary(trip.id)
-    window.location.hash = '#/'
+    setErr('')
+    try {
+      await fn()
+    } catch (e) {
+      setErr(e.message)
+      setBusy(false)
+    }
   }
+  const leave = () =>
+    run(async () => {
+      if (isOwner) await api.deleteItinerary(trip.id)
+      else await api.leaveItinerary(trip.id)
+      window.location.hash = '#/'
+    })
+  const save = () =>
+    run(async () => {
+      if (isOwner && expenses !== !!trip.expenses) await api.setTripExpenses(trip.id, expenses)
+      await api.setHomeAirport(trip.id, home || null)
+      await onChanged()
+      onClose()
+    })
   return (
-    <Sheet title="Trip options" onClose={onClose} onSubmit={async () => { setBusy(true); await api.setHomeAirport(trip.id, home || null); onChanged(); onClose() }} submitting={busy} submitLabel="Done">
+    <Sheet title="Trip options" onClose={onClose} onSubmit={save} submitting={busy} submitLabel="Done">
       {!trip.not_flying && <HomeAirport value={home} onChange={setHome} label="Your home airport" />}
+      {isOwner && (
+        <label className="mk-toggle it-toggle">
+          <span>
+            <b>Track expenses</b>
+            <small>Split costs with everyone on the trip.</small>
+          </span>
+          <input type="checkbox" checked={expenses} onChange={(e) => setExpenses(e.target.checked)} />
+        </label>
+      )}
+      {err && <p className="mk-err" role="alert">{err}</p>}
       {!confirm ? (
         <button type="button" className="it-delete" onClick={() => setConfirm(true)}>{isOwner ? 'Delete this trip' : 'Leave this trip'}</button>
       ) : (
         <div className="it-confirm">
-          <p>{isOwner ? 'Delete the trip and every plan in it for everyone? This can’t be undone.' : 'Leave this trip? You’ll need a new invite to come back.'}</p>
+          <p>{isOwner ? `Delete the trip and every plan${trip.expenses ? ' and expense' : ''} in it for everyone? This can’t be undone.` : `Leave this trip? You’ll need a new invite to come back.${trip.expenses ? ' Expenses you’re part of stay, so everyone’s balance is still right.' : ''}`}</p>
           <div className="it-answer">
             <button type="button" className="btn-plain" onClick={() => setConfirm(false)}>Keep it</button>
             <button type="button" className="btn-danger" disabled={busy} onClick={leave}>{isOwner ? 'Delete' : 'Leave'}</button>
