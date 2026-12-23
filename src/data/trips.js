@@ -298,7 +298,7 @@ export const trips = [
         items: [
           'Walk the High Line.',
           'Chelsea Market.',
-          'Astoria night: dinner and shisha at Boathouse Rooftop on Steinway St. Confirm they\'re open that Tuesday, and ask for a heated table.',
+          'Astoria night: dinner at Boathouse Rooftop on Steinway St. Confirm they\'re open that Tuesday, and ask for a heated table.',
         ],
       },
       {
@@ -316,7 +316,7 @@ export const trips = [
       items: [
         { key: 'hotels', label: 'Hotels', amount: 0, note: 'Staying at Yaman\'s place' },
         { key: 'transport', label: 'Transport', amount: 100, note: 'Subway, getting to Big Snow, Bethpage and Hicksville' },
-        { key: 'food', label: 'Food', amount: 440, note: 'About $50 a day, plus about $65 for Au Za\'atar and $75 for Boathouse with shisha (price not confirmed)' },
+        { key: 'food', label: 'Food', amount: 420, note: 'About $50 a day, plus about $65 for Au Za\'atar and $55 for Boathouse' },
         { key: 'activities', label: 'Activities', amount: 150, note: 'One World Observatory (from $49 plus fee and tax) and Big Snow (about $90 for 2 hours with rentals)' },
       ],
       curve: [0.4, 2, 1.8, 0.7, 1.5, 0.4],
@@ -327,7 +327,7 @@ export const trips = [
         { name: 'Adel\'s Famous Halal Food', note: 'Friday night. The chicken-and-rice cart at 49th & 6th.', halal: true },
         { name: 'Milk and Honey', note: 'Saturday brunch. 9402 3rd Ave, Bay Ridge. Listed as fully halal on Zabihah.', halal: true },
         { name: 'Au Za\'atar', note: 'Saturday dinner, 6 PM. 188 Avenue A, East Village. Tableside shawarma for 2-4 people, about $138 chicken or $158 beef or lamb.' },
-        { name: 'Boathouse Rooftop', note: 'Tuesday night. 32-72 Steinway St, 6th floor, Astoria. Dinner and shisha. Listed as partially halal.' },
+        { name: 'Boathouse Rooftop', note: 'Tuesday night. 32-72 Steinway St, 6th floor, Astoria. Dinner. Listed as partially halal.' },
       ],
     },
     maps: [
@@ -345,7 +345,7 @@ export const trips = [
           { name: 'Bryant Park market', icon: '🎁', lat: 40.7536, lng: -73.9839 },
           { name: 'High Line', icon: '🌿', lat: 40.748, lng: -74.0048 },
           { name: 'Chelsea Market', icon: '🍽️', lat: 40.7424, lng: -74.006 },
-          { name: 'Boathouse Rooftop (shisha)', icon: '💨', lat: 40.7573, lng: -73.9207 },
+          { name: 'Boathouse Rooftop', icon: '🌃', lat: 40.7573, lng: -73.9207 },
         ],
       },
       {
