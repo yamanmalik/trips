@@ -225,6 +225,7 @@ export const trips = [
       { id: 'fehaan', initials: 'FM', name: 'Fehaan Malik', city: 'Mississauga', country: 'CA', from: 'YYZ' },
       { id: 'abeer', initials: 'AL', name: 'Abeer Liaqat', city: 'Mississauga', country: 'CA', from: 'YYZ' },
     ],
+    guests: [{ id: 'ammar', initials: 'AA', name: 'Ammar Ali' }],
     arrivals: [
       { to: 'NYC', label: 'Home base', here: ['yaman'], from: [{ code: 'YYZ', who: ['fehaan', 'abeer'] }] },
     ],
@@ -272,8 +273,11 @@ export const trips = [
       {
         when: 'Sun Dec 27',
         title: 'Big Snow and Long Island',
+        who: ['ammar'],
+        tag: 'Ammar joins',
         image: 'img/d-snow.jpg',
         items: [
+          'Ammar Ali joins for snowboarding.',
           'Morning: indoor snowboarding at Big Snow, American Dream mall, NJ. Opens at 9 AM; go early and book tickets and rentals ahead.',
           'Afternoon and evening: Bethpage and Hicksville on Long Island.',
         ],

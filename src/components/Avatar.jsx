@@ -6,6 +6,7 @@ const COLORS = {
   abeer: '#4f6b5a',
   abdullah: '#5a5a8a',
   mohib: '#8a5a6a',
+  ammar: '#8a5a6a',
 }
 const FALLBACK = ['#5b6472', '#7a5c48', '#4f6b5a', '#5a5a8a', '#8a5a6a']
 

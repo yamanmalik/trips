@@ -22,7 +22,9 @@ export const money = (n) => '$' + n.toLocaleString('en-US')
 
 // Participants by id, in the order given.
 export function peopleFor(trip, ids = []) {
-  return ids.map((id) => trip.participants?.find((p) => p.id === id)).filter(Boolean)
+  // guests: people joining for a day, not on the whole trip
+  const all = [...(trip.participants || []), ...(trip.guests || [])]
+  return ids.map((id) => all.find((p) => p.id === id)).filter(Boolean)
 }
 
 // 'Sun Dec 27 (TBD)' -> { dow: 'Sun', day: '27', note: '(TBD)' }
