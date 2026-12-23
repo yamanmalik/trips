@@ -101,7 +101,7 @@ export default function TripPage({ trip }) {
                       <strong>{f.name}</strong>
                       <span className="row-sub">{f.note}</span>
                     </span>
-                    {f.halal ? <span className="tag-halal">Halal</span> : <span className="chip">Ask</span>}
+                    {f.halal ? <span className="tag-halal">Halal</span> : f.halal === false ? <span className="chip">Ask</span> : null}
                   </div>
                 ))}
               </Group>
